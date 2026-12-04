@@ -70,10 +70,10 @@ const steps = {
     `There's no ground symbol, so take node ${node}, where current enters ${source}, as the reference: 0 V`,
   referenceFirstNode: (node: string) => `Take node ${node} as the reference: 0 V`,
   knownNode: (node: string, source: string) => `${source} sets the voltage of node ${node}`,
-  kcl: (node: string) => `Kirchhoff's current law at node ${node}: the currents leaving it add up to zero`,
+  kcl: (node: string) => `Kirchhoff's current law at node ${node}`,
   kclSupernode: (nodes: Names, sources: Names) =>
     `${listNames(sources)} ${sources.length === 1 ? 'joins' : 'join'} nodes ${listNames(nodes)} into a supernode: ` +
-    'the currents leaving it add up to zero',
+    "Kirchhoff's current law around it",
   supernodeConstraint: (source: string) => `${source} fixes the voltage difference inside the supernode`,
   system: 'Collect the equations',
   solveOne: (node: string) => `Solve for the voltage at node ${node}`,
@@ -122,9 +122,19 @@ const editor = {
 }
 
 const panel = {
-  heading: 'Results',
-  solved: 'Solved. Every voltage and current is on the diagram.',
+  heading: 'Worked steps',
   equivalentResistance: (source: string) => `Resistance seen by ${source}`,
+  methodIntro: {
+    reduction:
+      'One source, and the resistors combine in series and parallel: collapse them into a single resistor, ' +
+      "use Ohm's law for the total current, then work back out to each resistor.",
+    nodal:
+      "Pick a reference node, write Kirchhoff's current law at each of the other nodes, " +
+      "solve for the node voltages, then use Ohm's law for each current.",
+  },
+  hint: 'Tap a step to highlight the parts it uses.',
+  unavailable: "Worked steps aren't available for this circuit yet.",
+  loading: 'Loading the steps…',
 }
 
 export const en = {

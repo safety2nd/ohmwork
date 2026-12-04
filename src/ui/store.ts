@@ -30,6 +30,8 @@ export interface EditorState {
   readonly focusTarget: string | null
   /** Bumped when the view should be fitted to the circuit (e.g. after loading one). */
   readonly fitRequest: number
+  /** The worked step whose parts are highlighted on the canvas. */
+  readonly activeStep: number | null
 
   /** Replace the circuit, recording the old one for undo. */
   commit(next: Circuit, selection?: Selection): void
@@ -40,6 +42,8 @@ export interface EditorState {
   setTool(tool: Tool): void
   setView(view: View): void
   requestFit(): void
+  /** Highlight a step's parts; the same step again (or null) clears it. */
+  toggleStep(index: number | null): void
   loadCircuit(circuit: Circuit): void
 
   placeComponent(type: string, position: Point): void
@@ -62,6 +66,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
     view: { x: 0, y: 0, zoom: DEFAULT_ZOOM },
     focusTarget: null,
     fitRequest: 1,
+    activeStep: null,
 
     commit(next, selection) {
       const { circuit, past } = get()
@@ -71,6 +76,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         past: [...past, circuit].slice(-HISTORY_LIMIT),
         future: [],
         selection: selection === undefined ? validSelection(get().selection, next) : selection,
+        activeStep: null,
       })
     },
 
@@ -83,6 +89,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         past: past.slice(0, -1),
         future: [...future, circuit],
         selection: validSelection(selection, previous),
+        activeStep: null,
       })
     },
 
@@ -95,11 +102,17 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         past: [...past, circuit],
         future: future.slice(0, -1),
         selection: validSelection(selection, next),
+        activeStep: null,
       })
     },
 
     select(selection, focus = false) {
-      set({ selection, focusTarget: focus && selection?.kind === 'component' ? selection.id : null })
+      set({
+        selection,
+        focusTarget: focus && selection?.kind === 'component' ? selection.id : null,
+        // Tapping empty canvas clears the step highlight as well as the selection.
+        activeStep: selection ? get().activeStep : null,
+      })
     },
 
     consumeFocus() {
@@ -116,6 +129,10 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
 
     requestFit() {
       set((s) => ({ fitRequest: s.fitRequest + 1 }))
+    },
+
+    toggleStep(index) {
+      set((s) => ({ activeStep: index === null || s.activeStep === index ? null : index }))
     },
 
     loadCircuit(circuit) {

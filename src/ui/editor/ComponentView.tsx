@@ -7,15 +7,17 @@ interface Props {
   readonly def: ComponentDef
   readonly selected: boolean
   readonly faulty: boolean
+  /** While a worked step is highlighted: 'lit' for its parts, 'dim' for the rest. */
+  readonly emphasis: '' | 'lit' | 'dim'
 }
 
 /** A component's symbol, placed and rotated. */
-export const ComponentSymbol = memo(function ComponentSymbol({ component, def, selected, faulty }: Props) {
+export const ComponentSymbol = memo(function ComponentSymbol({ component, def, selected, faulty, emphasis }: Props) {
   const { position, rotation } = component
   const state = selected ? 'selected' : faulty ? 'faulty' : ''
   return (
     <g
-      className={`part ${state}`}
+      className={`part ${state} ${emphasis}`}
       transform={`translate(${position.x} ${position.y}) rotate(${rotation})`}
       data-id={component.id}
     >
@@ -33,12 +35,13 @@ interface LabelProps {
   readonly layout: LabelLayout
   /** Font size in world units. */
   readonly fontSize: number
+  readonly emphasis: '' | 'lit' | 'dim'
 }
 
 /** A component's name and value, plus its voltage and current once solved, where layoutLabels put them. */
-export const ComponentLabel = memo(function ComponentLabel({ layout, fontSize }: LabelProps) {
+export const ComponentLabel = memo(function ComponentLabel({ layout, fontSize, emphasis }: LabelProps) {
   return (
-    <g className="label" data-label={layout.componentId} fontSize={fontSize} strokeWidth={fontSize * 0.35} textAnchor={layout.anchor}>
+    <g className={`label ${emphasis}`} data-label={layout.componentId} fontSize={fontSize} strokeWidth={fontSize * 0.35} textAnchor={layout.anchor}>
       {layout.rows.map((row) =>
         row.kind === 'name' ? (
           <text key={row.kind} x={row.x} y={row.y}>

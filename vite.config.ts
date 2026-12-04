@@ -8,6 +8,9 @@ const REPO_NAME = 'ohmwork'
 export default defineConfig({
   base: `/${REPO_NAME}/`,
   plugins: [react()],
+  // KaTeX is only imported lazily (by the steps panel); pre-bundle it so the dev server doesn't
+  // discover it late and reload the page.
+  optimizeDeps: { include: ['katex'] },
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',

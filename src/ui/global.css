@@ -11,6 +11,7 @@
   --ok: #5fd38d;
   --voltage: #f2c46d;
   --current: #5cc8ff;
+  --highlight: #ff9f43;
   --wire: #aab3c2;
   --part: #e6e8ee;
   --grid: #2c323e;
@@ -83,11 +84,14 @@ button {
 }
 
 .stage {
-  position: relative;
-  height: 58dvh;
-  min-height: 300px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 52dvh;
+  min-height: 280px;
   overflow: hidden;
   background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 
 .panel {
@@ -111,8 +115,10 @@ button {
   }
 
   .stage {
+    position: relative;
     height: auto;
     min-height: 0;
+    border-bottom: 0;
   }
 
   .panel {
@@ -311,6 +317,52 @@ button {
   opacity: 0.45;
 }
 
+/* A worked step is highlighted: its parts in orange, everything else faded. */
+
+.part.lit .symbol-stroke,
+.wire.lit {
+  stroke: var(--highlight);
+}
+
+.part.lit .symbol-stroke {
+  stroke-width: 0.12;
+}
+
+.part.lit .symbol-fill {
+  fill: var(--highlight);
+}
+
+.part.dim,
+.wire.dim,
+.label.dim,
+.node-tag.dim {
+  opacity: 0.28;
+}
+
+.canvas.highlighting .junction {
+  opacity: 0.28;
+}
+
+.node-tag circle {
+  fill: var(--surface-2);
+  stroke: var(--muted);
+  stroke-width: 0.05;
+}
+
+.node-tag text {
+  fill: var(--text);
+  font-weight: 650;
+}
+
+.node-tag.lit circle {
+  fill: var(--highlight);
+  stroke: var(--highlight);
+}
+
+.node-tag.lit text {
+  fill: var(--bg);
+}
+
 .open-terminal {
   fill: var(--bg);
   stroke: var(--error);
@@ -448,4 +500,98 @@ button {
 
 .figure strong {
   font-variant-numeric: tabular-nums;
+}
+
+.method {
+  margin: 4px 0 4px;
+  font-size: 1.05rem;
+}
+
+.intro,
+.hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.figure + .hint {
+  margin-top: 12px;
+}
+
+/* Steps */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  margin: 0 0 10px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.step.active {
+  border-color: var(--highlight);
+  box-shadow: inset 3px 0 0 var(--highlight);
+}
+
+.step-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.step-header:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.step-number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.step.active .step-number {
+  background: var(--highlight);
+  color: var(--bg);
+}
+
+.formula {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.formula .katex-display {
+  margin: 6px 0;
+}
+
+.formula .katex {
+  font-size: 1.08em;
+}
+
+.formula.result {
+  color: var(--ok);
 }

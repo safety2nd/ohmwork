@@ -25,6 +25,16 @@ export interface LabelLayout {
   readonly boxes: readonly Bounds[]
 }
 
+/** Label size in world units at normal zoom. */
+export const LABEL_SIZE = 0.5
+/** Labels never get smaller than this on screen (px), however far out the view is zoomed. */
+export const MIN_LABEL_PX = 11
+
+/** Label font size (world units) at a given zoom (px per grid unit). */
+export function labelFontSize(zoom: number): number {
+  return Math.max(LABEL_SIZE, MIN_LABEL_PX / zoom)
+}
+
 /** Rough text width: digits and letters in the UI font are about 0.58 em wide. */
 const CHAR_WIDTH = 0.58
 
@@ -42,6 +52,8 @@ export function layoutLabels(
   registry: Registry,
   results: Readonly<Record<string, ComponentResult>> | null,
   fontSize: number,
+  /** Other things to keep clear of, such as the node letters. */
+  obstacles: readonly Bounds[] = [],
 ): Map<string, LabelLayout> {
   const parts = circuit.components.flatMap((c) => {
     const def = registry.get(c.type)
@@ -92,6 +104,7 @@ export function layoutLabels(
       for (const box of boxes) {
         for (const other of parts) if (other.c !== c && overlaps(box, other.bounds)) cost += 10
         for (const label of placed) if (overlaps(box, label)) cost += 10
+        for (const other of obstacles) if (overlaps(box, other)) cost += 10
         for (const [p, q] of segments) if (segmentCrossesBox(p, q, box)) cost += 1
       }
       if (!best || cost < best.cost) best = { blocks, boxes, cost }

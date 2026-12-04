@@ -1,15 +1,30 @@
 import { expect, test } from '@playwright/test'
 
-test('opens on test circuit 1, solves it, and re-solves after an edit', async ({ page }) => {
+test('opens on test circuit 1, explains it, highlights a step, and re-solves after an edit', async ({ page }) => {
   await page.goto('./')
 
-  // Test circuit 1 is loaded and solved.
+  // Test circuit 1 is loaded, solved and explained by series-parallel reduction.
   await expect(page.getByRole('heading', { name: 'Ohmwork' })).toBeVisible()
-  await expect(page.locator('.panel')).toContainText('Solved')
-  await expect(page.locator('.panel')).toContainText('19.6 Ω')
+  const panel = page.locator('.panel')
+  await expect(panel).toContainText('Series–parallel reduction')
+  await expect(panel).toContainText('19.6 Ω')
   const r3 = page.locator('[data-label="R3"]')
   await expect(r3).toContainText('10 Ω')
   await expect(r3).toContainText('471 mA')
+
+  // The steps are numbered and typeset with KaTeX.
+  const steps = page.locator('.step')
+  await expect(steps).toHaveCount(9)
+  await expect(steps.first()).toContainText('R3, R4 and R5 are in parallel')
+  await expect(steps.first().locator('.katex').first()).toBeVisible()
+
+  // Tapping a step highlights its parts and fades the rest; tapping again clears it.
+  await steps.first().click()
+  await expect(page.locator('g.part.lit')).toHaveCount(3)
+  await expect(page.locator('[data-id="R3"]')).toHaveClass(/lit/)
+  await expect(page.locator('[data-id="R1"]')).toHaveClass(/dim/)
+  await steps.first().click()
+  await expect(page.locator('g.part.lit')).toHaveCount(0)
 
   // Tap R3 and change it to 20 Ω: everything re-solves.
   await page.locator('[data-id="R3"]').click()
@@ -30,5 +45,5 @@ test('opens on test circuit 1, solves it, and re-solves after an edit', async ({
   const box = await canvas.boundingBox()
   if (!box) throw new Error('No canvas')
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.9 } })
-  await expect(page.locator('.panel')).toContainText('R6 is not connected to the rest of the circuit')
+  await expect(panel).toContainText('R6 is not connected to the rest of the circuit')
 })

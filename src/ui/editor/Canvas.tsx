@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { buildNetlist, defaultRegistry, type Analysis, type Circuit, type Netlist, type Point } from '../../core'
+import { defaultRegistry, type Analysis, type Netlist, type Point } from '../../core'
 import { strings } from '../../i18n'
 import { useEditor } from '../hooks'
+import type { Highlight } from '../steps/highlight'
 import { editorStore } from '../store'
 import { ComponentLabel, ComponentSymbol } from './ComponentView'
 import { hitTest } from './hitTest'
 import { junctionPoints, openTerminals } from './junctions'
-import { layoutLabels } from './labels'
-import { circuitBounds, moveComponent, route } from './ops'
-import { clampZoom, fitBounds, screenToWorld, snapToGrid, zoomAround, type Bounds, type View } from './viewport'
+import { fitCircuit, safeNetlist } from './fit'
+import { labelFontSize, layoutLabels } from './labels'
+import { layoutNodeTags } from './nodeTags'
+import { moveComponent, route } from './ops'
+import { clampZoom, screenToWorld, snapToGrid, zoomAround, type View } from './viewport'
 
 const registry = defaultRegistry
 
@@ -16,9 +19,6 @@ const registry = defaultRegistry
 const DRAG_THRESHOLD: Readonly<Record<string, number>> = { mouse: 4, pen: 6, touch: 10 }
 /** How close (px) a pointer must be to grab a terminal or a wire. Fingers get more room. */
 const HIT_RADIUS: Readonly<Record<string, number>> = { mouse: 10, pen: 14, touch: 22 }
-/** Labels never get smaller than this on screen (px), however far out the view is zoomed. */
-const MIN_LABEL_PX = 11
-const LABEL_SIZE = 0.5
 
 type Axis = 'horizontal' | 'vertical'
 type Tap = { readonly kind: 'component' | 'wire'; readonly id: string }
@@ -29,7 +29,7 @@ type Gesture =
   | { kind: 'wire'; pointerId: number; origin: Point; moved: boolean; start: Point; end: Point; axis: Axis | null; tap: Tap }
   | { kind: 'pinch'; startDistance: number; startMid: Point; startView: View }
 
-export function Canvas({ analysis }: { analysis: Analysis }) {
+export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight: Highlight | null }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const sizeRef = useRef({ width: 0, height: 0 })
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -65,8 +65,8 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
   useEffect(() => {
     if (!hasSize) return
     const { circuit, setView } = editorStore.getState()
-    const bounds = circuitBounds(circuit, registry)
-    if (bounds) setView(fitBounds(withLabelRoom(bounds), sizeRef.current, 12))
+    const view = fitCircuit(circuit, registry, sizeRef.current)
+    if (view) setView(view)
   }, [fitRequest, hasSize])
 
   // Wheel: scroll to pan, pinch on a trackpad (or Ctrl/⌘ + wheel) to zoom.
@@ -216,15 +216,25 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
   )
   const netlist = useMemo<Netlist | null>(() => {
     if (shown === circuit && analysis.status !== 'empty' && analysis.netlist) return analysis.netlist
-    return safeNetlist(shown)
+    return safeNetlist(shown, registry)
   }, [shown, circuit, analysis])
   const junctions = useMemo(() => (netlist ? junctionPoints(netlist, shown, registry) : []), [netlist, shown])
   const open = useMemo(() => (netlist ? openTerminals(netlist, shown, registry) : []), [netlist, shown])
 
   const faulty = analysis.status === 'error' ? new Set(analysis.error.componentIds) : null
   const results = analysis.status === 'solved' ? analysis.solution.components : null
-  const fontSize = Math.max(LABEL_SIZE, MIN_LABEL_PX / view.zoom)
-  const labels = useMemo(() => layoutLabels(shown, registry, results, fontSize), [shown, results, fontSize])
+  const fontSize = labelFontSize(view.zoom)
+  // Node letters only once the drag is over: they belong to the solved circuit.
+  const tags = useMemo(
+    () => (netlist && !moving ? layoutNodeTags(netlist, shown, registry, fontSize * 0.8) : []),
+    [netlist, moving, shown, fontSize],
+  )
+  const labels = useMemo(
+    () => layoutLabels(shown, registry, results, fontSize, tags.map((t) => t.box)),
+    [shown, results, fontSize, tags],
+  )
+  const lit = highlight?.ids
+  const state = (id: string) => (lit ? (lit.has(id) ? 'lit' : 'dim') : '')
   const topLeft = screenToWorld({ x: 0, y: 0 }, view)
   const bottomRight = screenToWorld({ x: size.width, y: size.height }, view)
   const wirePreview =
@@ -234,7 +244,7 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
   return (
     <svg
       ref={svgRef}
-      className={`canvas${tool.kind === 'place' ? ' placing' : ''}`}
+      className={`canvas${tool.kind === 'place' ? ' placing' : ''}${lit ? ' highlighting' : ''}`}
       role="application"
       aria-label={strings.editor.canvas}
       onPointerDown={onPointerDown}
@@ -263,7 +273,7 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
             <polyline
               key={w.id}
               points={w.points.map((p) => `${p.x},${p.y}`).join(' ')}
-              className={`wire${selection?.kind === 'wire' && selection.id === w.id ? ' selected' : ''}`}
+              className={`wire${selection?.kind === 'wire' && selection.id === w.id ? ' selected' : ''} ${state(w.id)}`}
               data-id={w.id}
             />
           ))}
@@ -284,6 +294,7 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
                 def={def}
                 selected={selection?.kind === 'component' && selection.id === c.id}
                 faulty={faulty?.has(c.id) ?? false}
+                emphasis={state(c.id)}
               />
             )
           })}
@@ -295,7 +306,26 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
         </g>
         <g>
           {[...labels.values()].map((layout) => (
-            <ComponentLabel key={layout.componentId} layout={layout} fontSize={fontSize} />
+            <ComponentLabel
+              key={layout.componentId}
+              layout={layout}
+              fontSize={fontSize}
+              emphasis={state(layout.componentId)}
+            />
+          ))}
+        </g>
+        <g>
+          {tags.map((t) => (
+            <g
+              key={t.node}
+              className={`node-tag${highlight ? (highlight.nodes.has(t.node) ? ' lit' : ' dim') : ''}`}
+              data-node={t.name}
+            >
+              <circle cx={t.x} cy={t.y} r={t.radius} />
+              <text x={t.x} y={t.y} fontSize={t.radius * 1.25} textAnchor="middle" dominantBaseline="central">
+                {t.name}
+              </text>
+            </g>
           ))}
         </g>
         {wirePreview && (
@@ -308,25 +338,13 @@ export function Canvas({ analysis }: { analysis: Analysis }) {
               def={ghostDef}
               selected={false}
               faulty={false}
+              emphasis=""
             />
           </g>
         )}
       </g>
     </svg>
   )
-}
-
-/** Leave room for the labels that sit beside and below the parts. */
-function withLabelRoom(b: Bounds): Bounds {
-  return { minX: b.minX - 0.5, minY: b.minY - 1.5, maxX: b.maxX + 3, maxY: b.maxY + 2 }
-}
-
-function safeNetlist(circuit: Circuit): Netlist | null {
-  try {
-    return buildNetlist(circuit, registry)
-  } catch {
-    return null
-  }
 }
 
 function distance(a: Point, b: Point): number {

@@ -85,6 +85,26 @@ describe('editor store', () => {
     expect(store.getState().circuit).toBe(seriesParallel)
   })
 
+  it('toggles a highlighted step, and clears it on any edit, undo or tap on empty canvas', () => {
+    const store = createEditorStore(seriesParallel)
+    const s = () => store.getState()
+    s().toggleStep(2)
+    expect(s().activeStep).toBe(2)
+    s().toggleStep(2)
+    expect(s().activeStep).toBeNull()
+    s().toggleStep(4)
+    s().select({ kind: 'component', id: 'R1' })
+    expect(s().activeStep).toBe(4) // selecting a part keeps the highlight
+    s().setParam('R3', 'resistance', 12)
+    expect(s().activeStep).toBeNull() // the steps changed
+    s().toggleStep(1)
+    s().undo()
+    expect(s().activeStep).toBeNull()
+    s().toggleStep(1)
+    s().select(null)
+    expect(s().activeStep).toBeNull()
+  })
+
   it('adds a wire', () => {
     const store = createEditorStore(seriesParallel)
     store.getState().addWire([

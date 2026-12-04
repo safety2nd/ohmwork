@@ -237,7 +237,7 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
           title: s.voltageDivider(m.label),
           formulaLatex: `${m.v} = ${group.v}\\,${frac(m.r, group.r)}`,
           substitutedLatex: `${m.v} = ${volts(flow.v)} \\cdot ${frac(ohms(member.resistance), ohms(item.resistance))}`,
-          resultLatex: `${m.v} = ${volts(memberFlow.v)},\\quad ${m.i} = ${group.i} = ${amps(memberFlow.i)}${arrow}`,
+          resultLatex: lines(`${m.v} = ${volts(memberFlow.v)}`, `${m.i} = ${group.i} = ${amps(memberFlow.i)}${arrow}`),
         }
       } else {
         memberFlow = { from, to, v: flow.v, i: (flow.i * item.resistance) / member.resistance }
@@ -245,7 +245,7 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
           title: s.currentDivider(m.label),
           formulaLatex: `${m.i} = ${group.i}\\,${frac(group.r, m.r)}`,
           substitutedLatex: `${m.i} = ${amps(flow.i)} \\cdot ${frac(ohms(item.resistance), ohms(member.resistance))}`,
-          resultLatex: `${m.i} = ${amps(memberFlow.i)}${arrow},\\quad ${m.v} = ${group.v} = ${volts(memberFlow.v)}`,
+          resultLatex: lines(`${m.i} = ${amps(memberFlow.i)}${arrow}`, `${m.v} = ${group.v} = ${volts(memberFlow.v)}`),
         }
       }
       flows.set(member, memberFlow)
@@ -262,6 +262,11 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
 
   // The explanation must agree with the solver; if it somehow doesn't, use nodal analysis instead.
   return checkSteps(netlist, solution, steps).length === 0 ? steps : null
+}
+
+/** Several results, one per line, left-aligned (one long line doesn't fit a phone). */
+function lines(...statements: string[]): string {
+  return `\\begin{aligned} ${statements.map((st) => `&${st}`).join(' \\\\ ')} \\end{aligned}`
 }
 
 /** The first set of two or more items joining the same two nodes. */
