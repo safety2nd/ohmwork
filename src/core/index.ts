@@ -12,6 +12,6 @@ export type { NetBranch, NetElement, NetNode, Netlist, WireSegment } from './net
 export { analyzeCircuit, equivalentResistance, solveNetlist } from './solver/analyze'
 export type { Analysis, ComponentResult, Solution } from './solver/analyze'
 export { realScalar, type Scalar } from './solver/scalar'
-export { checkSteps, generateSteps } from './steps'
-export type { Quantity, Step, StepMethod, StepResult, StepsResult } from './steps'
+export { checkAnswer, checkSteps, generateSteps } from './steps'
+export type { Exercise, Quantity, Step, StepMethod, StepResult, StepsResult, Verdict } from './steps'
 export { formatForInput, formatNumberLatex, formatSI, formatSILatex, parseValue, roundSig } from './units'

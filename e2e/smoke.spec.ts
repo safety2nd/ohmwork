@@ -87,6 +87,7 @@ test('opens shared links, explains errors, loads examples and shares the circuit
   if (testInfo.project.name === 'desktop') {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.getByRole('button', { name: 'Share a link to this circuit' }).click()
+    await page.getByRole('menuitem', { name: 'Share this circuit' }).click()
     await expect(page.locator('.toast')).toContainText('Link copied')
     const link = await page.evaluate(() => navigator.clipboard.readText())
     expect(link).toContain('/ohmwork/#v1~')
@@ -101,4 +102,51 @@ test('opens shared links, explains errors, loads examples and shares the circuit
   await page.goto('./#v1~this-is-not-a-circuit')
   await expect(page.locator('.toast')).toContainText("doesn't hold a circuit")
   await expect(panel).toContainText('Series–parallel reduction')
+})
+
+test('practice mode checks answers, explains mistakes, and opens from an exercise link', async ({ page, context }, testInfo) => {
+  await page.goto('./')
+  const panel = page.locator('.panel')
+  await expect(panel).toContainText('Series–parallel reduction')
+
+  // Your turn: the answers leave the diagram, and the first question's parts are highlighted.
+  await page.getByRole('button', { name: 'Your turn' }).click()
+  const r3 = page.locator('[data-label="R3"]')
+  await expect(r3).toHaveText('R3 10 Ω')
+  await expect(page.locator('g.part.lit')).toHaveCount(3)
+  await expect(panel).toContainText('0 of 9 steps')
+
+  // A classic mistake gets a specific explanation.
+  const answer = page.locator('.practice-step input')
+  await answer.fill('45')
+  await answer.press('Enter')
+  await expect(page.locator('.practice-feedback')).toContainText('as if they were in series')
+
+  // The right answer, rounded, unlocks the next step.
+  await answer.fill('4.62')
+  await answer.press('Enter')
+  await expect(panel).toContainText('1 of 9 steps')
+  await expect(page.locator('.practice-step .step-title')).toHaveText('R1, Rp and R2 are in series')
+
+  // "Show me" reveals a step and marks it as shown.
+  await page.getByRole('button', { name: 'Show me' }).click()
+  await expect(page.locator('.step-status.shown')).toHaveCount(1)
+
+  // Back to the worked steps: the values return to the diagram.
+  await page.getByRole('button', { name: 'Worked steps' }).click()
+  await expect(r3).toContainText('471 mA')
+
+  // A teacher shares it as an exercise; the link opens with the working hidden.
+  if (testInfo.project.name === 'desktop') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.getByRole('button', { name: 'Share a link to this circuit' }).click()
+    await page.getByRole('menuitem', { name: 'Share as an exercise (working hidden)' }).click()
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    expect(link).toMatch(/#v1~.*&practice$/)
+    const student = await context.newPage()
+    await student.goto(link)
+    await expect(student.getByRole('button', { name: 'Your turn' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(student.locator('.practice-step')).toBeVisible()
+    await expect(student.locator('[data-label="R3"]')).toHaveText('R3 10 Ω')
+  }
 })

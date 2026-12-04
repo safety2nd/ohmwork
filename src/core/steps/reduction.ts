@@ -2,7 +2,8 @@ import type { StepStrings } from '../../i18n'
 import type { NetElement, Netlist } from '../netlist/types'
 import type { Solution } from '../solver/analyze'
 import { amps, direction, elementQuantity, frac, labelled, ohms, valueSymbol, volts } from './latex'
-import type { Step, StepResult } from './types'
+import { distinctMistakes } from './practice'
+import type { Exercise, Step, StepResult } from './types'
 import { checkSteps } from './verify'
 
 /** A resistor in the shrinking network: an original one, or the equivalent of a group. */
@@ -169,13 +170,40 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
       },
     ]
     if (item === root) results.push({ quantity: { kind: 'equivalentResistance' }, value: item.resistance })
+    const sum = item.members.reduce((total, m) => total + m.resistance, 0)
+    const parallel = 1 / item.members.reduce((total, m) => total + 1 / m.resistance, 0)
+    const labels = members.map((m) => m.label)
+    const exercise: Exercise =
+      item.kind === 'series'
+        ? {
+            promptLatex: ask(n.r),
+            unit: 'Ω',
+            answer: item.resistance,
+            magnitude: false,
+            hint: s.exercise.hintSeries,
+            mistakes: distinctMistakes(item.resistance, [{ value: parallel, message: s.exercise.seriesAsParallel(labels) }]),
+          }
+        : {
+            promptLatex: ask(n.r),
+            unit: 'Ω',
+            answer: item.resistance,
+            magnitude: false,
+            hint: s.exercise.hintParallel,
+            mistakes: distinctMistakes(item.resistance, [
+              { value: sum, message: s.exercise.parallelAsSeries(labels) },
+              ...(item.members.length === 2
+                ? [{ value: item.members[0].resistance * item.members[1].resistance, message: s.exercise.productNotDivided }]
+                : []),
+            ]),
+          }
     steps.push({
-      title: (item.kind === 'series' ? s.series : s.parallel)(members.map((m) => m.label)),
+      title: (item.kind === 'series' ? s.series : s.parallel)(labels),
       formulaLatex: formula,
       substitutedLatex: substituted,
       resultLatex: `${n.r} = ${ohms(item.resistance)}`,
       highlightIds: item.componentIds,
       results,
+      exercises: [exercise],
     })
   }
 
@@ -197,6 +225,19 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
         { quantity: { kind: 'current', componentIds: root.componentIds, from: plus, to: minus }, value: current },
         { quantity: { kind: 'equivalentResistance' }, value: root.resistance },
       ],
+      exercises: [
+        {
+          promptLatex: ask(rootN.i),
+          unit: 'A',
+          answer: current,
+          magnitude: false,
+          hint: s.exercise.hintOhmCurrent,
+          mistakes: distinctMistakes(current, [
+            { value: sourceValue * root.resistance, message: s.exercise.ohmMultiplied },
+            { value: root.resistance / sourceValue, message: s.exercise.ohmUpsideDown },
+          ]),
+        },
+      ],
     })
   } else {
     const voltage = sourceValue * root.resistance
@@ -211,6 +252,16 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
         { quantity: { kind: 'voltage', from: plus, to: minus }, value: voltage },
         { quantity: { kind: 'current', componentIds: root.componentIds, from: plus, to: minus }, value: sourceValue },
         { quantity: { kind: 'equivalentResistance' }, value: root.resistance },
+      ],
+      exercises: [
+        {
+          promptLatex: ask(rootN.v),
+          unit: 'V',
+          answer: voltage,
+          magnitude: false,
+          hint: s.exercise.hintOhmVoltage,
+          mistakes: distinctMistakes(voltage, [{ value: sourceValue / root.resistance, message: s.exercise.ohmDivided }]),
+        },
       ],
     })
   }
@@ -238,6 +289,19 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
           formulaLatex: `${m.v} = ${group.v}\\,${frac(m.r, group.r)}`,
           substitutedLatex: `${m.v} = ${volts(flow.v)} \\cdot ${frac(ohms(member.resistance), ohms(item.resistance))}`,
           resultLatex: lines(`${m.v} = ${volts(memberFlow.v)}`, `${m.i} = ${group.i} = ${amps(memberFlow.i)}${arrow}`),
+          exercises: [
+            {
+              promptLatex: ask(m.v),
+              unit: 'V',
+              answer: memberFlow.v,
+              magnitude: false,
+              hint: s.exercise.hintVoltageDivider,
+              mistakes: distinctMistakes(memberFlow.v, [
+                { value: (flow.v * item.resistance) / member.resistance, message: s.exercise.voltageDividerFlipped },
+                { value: flow.v, message: s.exercise.wholeVoltage(m.label) },
+              ]),
+            },
+          ],
         }
       } else {
         memberFlow = { from, to, v: flow.v, i: (flow.i * item.resistance) / member.resistance }
@@ -246,6 +310,20 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
           formulaLatex: `${m.i} = ${group.i}\\,${frac(group.r, m.r)}`,
           substitutedLatex: `${m.i} = ${amps(flow.i)} \\cdot ${frac(ohms(item.resistance), ohms(member.resistance))}`,
           resultLatex: lines(`${m.i} = ${amps(memberFlow.i)}${arrow}`, `${m.v} = ${group.v} = ${volts(memberFlow.v)}`),
+          exercises: [
+            {
+              promptLatex: ask(m.i) + arrow,
+              unit: 'A',
+              answer: memberFlow.i,
+              magnitude: false,
+              hint: s.exercise.hintCurrentDivider,
+              mistakes: distinctMistakes(memberFlow.i, [
+                { value: (flow.i * member.resistance) / item.resistance, message: s.exercise.currentDividerFlipped },
+                { value: flow.i, message: s.exercise.wholeCurrent(m.label) },
+                { value: flow.i / item.members.length, message: s.exercise.equalSplit },
+              ]),
+            },
+          ],
         }
       }
       flows.set(member, memberFlow)
@@ -262,6 +340,11 @@ export function reductionSteps(netlist: Netlist, solution: Solution, s: StepStri
 
   // The explanation must agree with the solver; if it somehow doesn't, use nodal analysis instead.
   return checkSteps(netlist, solution, steps).length === 0 ? steps : null
+}
+
+/** The question form of a symbol: "R_p = ?". */
+function ask(symbol: string): string {
+  return `${symbol} = \\,?`
 }
 
 /** Several results, one per line, left-aligned (one long line doesn't fit a phone). */

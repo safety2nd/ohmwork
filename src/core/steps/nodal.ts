@@ -17,7 +17,8 @@ import {
   volts,
   type Term,
 } from './latex'
-import type { Step } from './types'
+import { distinctMistakes } from './practice'
+import type { Exercise, Step } from './types'
 
 /** One linear equation in the unknown node voltages: Σ coefficient × V(node) = rhs. */
 export interface NodalRow {
@@ -40,6 +41,8 @@ interface KclEquation {
   readonly coefficients: Map<number, number>
   readonly rhs: number
   readonly componentIds: string[]
+  /** What each part adds: 1/R to the coefficient of a node in the group, and its share of the right-hand side. */
+  readonly contributions: { componentId: string; conductance: number; resistance: number; constant: number }[]
 }
 
 /**
@@ -153,6 +156,21 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: `${V(k.node)} = ${volts(k.value)}`,
       highlightIds: [k.source.componentId, ...wires([k.node])],
       results: [{ quantity: { kind: 'nodeVoltage', node: k.node }, value: k.value }],
+      exercises: [
+        {
+          promptLatex: ask(V(k.node)),
+          unit: 'V',
+          answer: k.value,
+          magnitude: false,
+          hint: s.exercise.hintKnownNode,
+          mistakes: distinctMistakes(k.value, [
+            {
+              value: (plan.known.get(k.from) as number) + (isPlus ? -sourceValue : sourceValue),
+              message: s.exercise.sourcePolarity,
+            },
+          ]),
+        },
+      ],
     })
   }
 
@@ -173,6 +191,7 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: rowLatex(equation.coefficients, equation.rhs, V),
       highlightIds: [...equation.componentIds, ...inside.map((e) => e.componentId), ...wires(group)],
       results: [],
+      exercises: group.length === 1 ? kclExercises(equation, group[0], name(group[0]), V(group[0]), s) : undefined,
     })
     for (const e of inside) {
       steps.push({
@@ -199,6 +218,19 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: `${V(node)} = ${volts(value)}`,
       highlightIds: wires([node]),
       results: [{ quantity: { kind: 'nodeVoltage', node }, value }],
+      exercises: [
+        {
+          promptLatex: ask(V(node)),
+          unit: 'V',
+          answer: value,
+          magnitude: false,
+          hint: s.exercise.hintSolveOne,
+          mistakes: distinctMistakes(value, [
+            { value: coefficient / row.rhs, message: s.exercise.solveUpsideDown },
+            { value: row.rhs * coefficient, message: s.exercise.solveUpsideDown },
+          ]),
+        },
+      ],
     })
   } else if (plan.unknown.length > 1) {
     const unknowns = plan.unknown
@@ -222,6 +254,16 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: `\\begin{aligned} ${unknowns.map((n) => `${V(n)} &= ${volts(v[n])}`).join(' \\\\ ')} \\end{aligned}`,
       highlightIds: wires(unknowns),
       results: unknowns.map((node) => ({ quantity: { kind: 'nodeVoltage', node }, value: v[node] }) as const),
+      exercises: unknowns.map(
+        (node): Exercise => ({
+          promptLatex: ask(V(node)),
+          unit: 'V',
+          answer: v[node],
+          magnitude: false,
+          hint: s.exercise.hintSolveMany,
+          mistakes: [],
+        }),
+      ),
     })
   }
 
@@ -256,6 +298,24 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: `${symbol} = ${amps(current)}${direction(name(from), name(to))}`,
       highlightIds: [id],
       results: [{ quantity: { kind: 'current', componentIds: [id], from, to }, value: current }],
+      exercises: [
+        {
+          promptLatex: ask(symbol) + direction(name(from), name(to)),
+          unit: 'A',
+          answer: current,
+          magnitude: true,
+          hint: s.exercise.hintBranchCurrent,
+          mistakes: distinctMistakes(
+            current,
+            [
+              { value: v[from] / resistance, message: s.exercise.singleNodeVoltage(id) },
+              { value: v[to] / resistance, message: s.exercise.singleNodeVoltage(id) },
+              { value: (v[from] + v[to]) / resistance, message: s.exercise.addedVoltages },
+            ],
+            true,
+          ),
+        },
+      ],
     })
   }
 
@@ -286,6 +346,16 @@ export function nodalSteps(netlist: Netlist, solution: Solution, s: StepStrings)
       resultLatex: `${symbol} = ${volts(voltage)}`,
       highlightIds: [e.componentId],
       results: [{ quantity: { kind: 'voltage', from: head, to: tail }, value: voltage }],
+      exercises: [
+        {
+          promptLatex: ask(symbol),
+          unit: 'V',
+          answer: voltage,
+          magnitude: false,
+          hint: s.exercise.hintCurrentSourceVoltage,
+          mistakes: [],
+        },
+      ],
     })
   }
 
@@ -301,6 +371,7 @@ function kclEquation(netlist: Netlist, S: ReadonlySet<number>, known: ReadonlyMa
   const add = (node: number, value: number) => coefficients.set(node, (coefficients.get(node) ?? 0) + value)
   let rhs = 0
   const componentIds: string[] = []
+  const contributions: KclEquation['contributions'] = []
 
   for (const e of netlist.elements) {
     if (e.def.kind === 'voltageSource') continue // inside a supernode or between known nodes
@@ -325,6 +396,7 @@ function kclEquation(netlist: Netlist, S: ReadonlySet<number>, known: ReadonlyMa
       add(x, 1 / r)
       if (yKnown === undefined) add(y, -1 / r)
       else rhs += yKnown / r
+      contributions.push({ componentId: e.componentId, conductance: 1 / r, resistance: r, constant: yKnown === undefined ? 0 : yKnown / r })
     } else {
       // Current flows through the source from terminal 0 (tail) to terminal 1 (head).
       const value = e.def.sourceValue?.(e.params) ?? 0
@@ -332,9 +404,49 @@ function kclEquation(netlist: Netlist, S: ReadonlySet<number>, known: ReadonlyMa
       symbolic.push({ sign: leaving, tex: valueSymbol(e) })
       substituted.push(numberTerm(leaving * value))
       rhs -= leaving * value
+      contributions.push({ componentId: e.componentId, conductance: 0, resistance: Number.POSITIVE_INFINITY, constant: -leaving * value })
     }
   }
-  return { symbolic, substituted, coefficients, rhs, componentIds }
+  return { symbolic, substituted, coefficients, rhs, componentIds, contributions }
+}
+
+/**
+ * Practice for KCL at a single node: the coefficient of the node's own voltage (each resistor
+ * touching it adds 1/R), then the right-hand side (known voltages over R, and source currents).
+ */
+function kclExercises(equation: KclEquation, node: number, nodeName: string, nodeTex: string, s: StepStrings): Exercise[] {
+  const coefficient = equation.coefficients.get(node) ?? 0
+  const resistors = equation.contributions.filter((c) => c.conductance > 0)
+  const terms = equation.contributions.filter((c) => c.constant !== 0)
+  return [
+    {
+      promptLatex: ask(s.exercise.coefficientPrompt(nodeTex)),
+      unit: 'S',
+      answer: coefficient,
+      magnitude: false,
+      hint: s.exercise.hintCoefficient(nodeName),
+      mistakes: distinctMistakes(coefficient, [
+        ...resistors.map((c) => ({ value: coefficient - c.conductance, message: s.exercise.leftOut(c.componentId, nodeName) })),
+        { value: resistors.reduce((sum, c) => sum + c.resistance, 0), message: s.exercise.resistancesNotConductances },
+      ]),
+    },
+    {
+      promptLatex: ask(s.exercise.constantPrompt),
+      unit: 'A',
+      answer: equation.rhs,
+      magnitude: false,
+      hint: s.exercise.hintConstant,
+      mistakes: distinctMistakes(
+        equation.rhs,
+        terms.map((c) => ({ value: equation.rhs - 2 * c.constant, message: s.exercise.constantSign })),
+      ),
+    },
+  ]
+}
+
+/** The question form of a symbol: "V_A = ?". */
+function ask(symbol: string): string {
+  return `${symbol} = \\,?`
 }
 
 function constraintRow(source: NetElement): NodalRow {
@@ -375,18 +487,37 @@ function voltageSourceCurrentStep(
   const symbolOf = (e: NetElement) =>
     e.def.kind === 'currentSource' ? valueSymbol(e) : elementQuantity('I', e.componentId)
   const element = (componentId: string) => netlist.elements.find((e) => e.componentId === componentId) as NetElement
-  const finish = (current: number, title: string, formula: string, substituted: string, extraIds: string[]): Step => {
+  const finish = (
+    current: number,
+    title: string,
+    formula: string,
+    substituted: string,
+    extraIds: string[],
+    hint: string,
+    mistakes: { value: number; message: string }[] = [],
+  ): Step => {
     currents.set(id, current)
     // Report the size of the current and the way it flows through the source.
     const [from, to] = current >= 0 ? [source.nodes[0], source.nodes[1]] : [source.nodes[1], source.nodes[0]]
     const size = Math.abs(current)
+    const arrow = direction(name(from), name(to))
     return {
       title,
       formulaLatex: formula,
       substitutedLatex: substituted,
-      resultLatex: `${elementQuantity('I', id)} = ${amps(size)}${direction(name(from), name(to))}`,
+      resultLatex: `${elementQuantity('I', id)} = ${amps(size)}${arrow}`,
       highlightIds: [id, ...extraIds],
       results: [{ quantity: { kind: 'current', componentIds: [id], from, to }, value: size }],
+      exercises: [
+        {
+          promptLatex: `${elementQuantity('I', id)} = \\,?${arrow}`,
+          unit: 'A',
+          answer: size,
+          magnitude: true,
+          hint,
+          mistakes: distinctMistakes(size, mistakes, true),
+        },
+      ],
     }
   }
 
@@ -404,6 +535,7 @@ function voltageSourceCurrentStep(
       `${elementQuantity('I', id)} = ${symbolOf(partnerElement)}`,
       '',
       [partner.componentId],
+      s.exercise.hintSeriesCurrent,
     )
   }
 
@@ -432,6 +564,13 @@ function voltageSourceCurrentStep(
       `${elementQuantity('I', id)} = ${terms((l) => symbolOf(l.e))}`,
       `${elementQuantity('I', id)} = ${terms((l) => amps(Math.abs(l.value)))}`,
       others.map((e) => e.componentId),
+      s.exercise.hintSourceKcl(name(node)),
+      [
+        // Leaving out one of the other currents.
+        ...leaving.map((l) => ({ value: Math.abs(intoNode - l.value), message: s.exercise.leftOutCurrent(l.e.componentId) })),
+        // Adding sizes when one of them flows the other way.
+        { value: leaving.reduce((sum, l) => sum + Math.abs(l.value), 0), message: s.exercise.currentDirection(name(node)) },
+      ],
     )
   }
   return null

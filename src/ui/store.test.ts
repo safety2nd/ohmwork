@@ -105,6 +105,25 @@ describe('editor store', () => {
     expect(s().activeStep).toBeNull()
   })
 
+  it('switches to practice mode and starts practice again whenever the circuit changes', () => {
+    const store = createEditorStore(seriesParallel)
+    const s = () => store.getState()
+    expect(s().mode).toBe('worked')
+    s().setMode('practice')
+    s().setPractice({ step: 3, exercise: 0, shown: [1] })
+    expect(s().practice.step).toBe(3)
+    s().setParam('R3', 'resistance', 22)
+    expect(s().practice).toEqual({ step: 0, exercise: 0, shown: [] })
+    expect(s().mode).toBe('practice') // the mode stays
+    s().setPractice({ step: 2, exercise: 0, shown: [] })
+    s().undo()
+    expect(s().practice.step).toBe(0)
+  })
+
+  it('can open in practice mode, for exercise links', () => {
+    expect(createEditorStore(seriesParallel, undefined, 'practice').getState().mode).toBe('practice')
+  })
+
   it('adds a wire', () => {
     const store = createEditorStore(seriesParallel)
     store.getState().addWire([

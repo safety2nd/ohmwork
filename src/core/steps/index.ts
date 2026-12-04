@@ -24,4 +24,5 @@ export function generateSteps(
 
 export { checkSteps, quantityFromSolution, type Mismatch } from './verify'
 export { planNodal, type NodalRow } from './nodal'
-export type { Quantity, Step, StepMethod, StepResult, StepsResult } from './types'
+export { checkAnswer, close, type Verdict } from './practice'
+export type { Exercise, ExerciseMistake, Quantity, Step, StepMethod, StepResult, StepsResult } from './types'

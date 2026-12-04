@@ -67,6 +67,23 @@ describe('strings', () => {
     expect(s.kclSupernode(['A', 'B', 'C'], ['V2', 'V3'])).toContain('V2 and V3 join nodes A, B and C')
   })
 
+  it('practice messages read cleanly', () => {
+    const x = en.steps.exercise
+    const messages = [
+      x.sign, x.prefix, x.reciprocal, x.hintParallel, x.hintSeries, x.parallelAsSeries(['R3', 'R4']), x.productNotDivided,
+      x.seriesAsParallel(['R1', 'Rp']), x.hintOhmCurrent, x.hintOhmVoltage, x.ohmMultiplied, x.ohmUpsideDown, x.ohmDivided,
+      x.hintVoltageDivider, x.hintCurrentDivider, x.voltageDividerFlipped, x.wholeVoltage('R1'), x.currentDividerFlipped,
+      x.wholeCurrent('R3'), x.equalSplit, x.hintKnownNode, x.sourcePolarity, x.hintCoefficient('B'), x.hintConstant,
+      x.leftOut('R5', 'B'), x.resistancesNotConductances, x.constantSign, x.hintSolveOne, x.hintSolveMany, x.solveUpsideDown,
+      x.hintBranchCurrent, x.singleNodeVoltage('R1'), x.addedVoltages, x.hintSeriesCurrent, x.hintSourceKcl('A'),
+      x.leftOutCurrent('R2'), x.currentDirection('A'), x.hintCurrentSourceVoltage,
+      en.practice.intro, en.practice.wrong, en.practice.notANumber, en.practice.done, en.practice.upcoming(1), en.practice.upcoming(3),
+      en.practice.progress(2, 9), en.editor.shareExercise,
+    ]
+    for (const message of messages) expect(message).not.toMatch(/undefined|\s\s|\s[.,:]/)
+    expect(en.practice.upcoming(1)).toBe('1 more step')
+  })
+
   it('has a title for every example', () => {
     for (const e of examples) expect(en.examples[e.key]).toBeTruthy()
   })

@@ -17,6 +17,23 @@ export type Selection = { readonly kind: 'component' | 'wire'; readonly id: stri
 
 export type Tool = { readonly kind: 'select' } | { readonly kind: 'place'; readonly type: string }
 
+/** Worked steps shown in full, or the student working them out ("Your turn"). */
+export type Mode = 'worked' | 'practice'
+
+/**
+ * Where the student is in practice mode: the step and the exercise within it being asked, and
+ * the steps they chose to have shown rather than answer.
+ */
+export interface PracticeProgress {
+  readonly step: number
+  readonly exercise: number
+  readonly shown: readonly number[]
+  /** Set after a correct answer, so the next question's box takes focus. */
+  readonly focus?: boolean
+}
+
+export const START: PracticeProgress = { step: 0, exercise: 0, shown: [] }
+
 const HISTORY_LIMIT = 200
 
 export interface EditorState {
@@ -38,6 +55,8 @@ export interface EditorState {
   readonly playing: boolean
   /** A short message shown over the canvas for a moment. */
   readonly toast: { readonly id: number; readonly message: string } | null
+  readonly mode: Mode
+  readonly practice: PracticeProgress
 
   /** Replace the circuit, recording the old one for undo. */
   commit(next: Circuit, selection?: Selection): void
@@ -53,6 +72,8 @@ export interface EditorState {
   togglePlaying(): void
   showToast(message: string): void
   hideToast(id: number): void
+  setMode(mode: Mode): void
+  setPractice(progress: PracticeProgress): void
   loadCircuit(circuit: Circuit): void
 
   placeComponent(type: string, position: Point): void
@@ -65,7 +86,11 @@ export interface EditorState {
 
 export type EditorStore = StoreApi<EditorState>
 
-export function createEditorStore(initial: Circuit, registry: Registry = defaultRegistry): EditorStore {
+export function createEditorStore(
+  initial: Circuit,
+  registry: Registry = defaultRegistry,
+  initialMode: Mode = 'worked',
+): EditorStore {
   return createStore<EditorState>()((set, get) => ({
     circuit: initial,
     past: [],
@@ -78,6 +103,8 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
     activeStep: null,
     playing: !prefersReducedMotion(),
     toast: null,
+    mode: initialMode,
+    practice: START,
 
     commit(next, selection) {
       const { circuit, past } = get()
@@ -88,6 +115,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         future: [],
         selection: selection === undefined ? validSelection(get().selection, next) : selection,
         activeStep: null,
+        practice: START,
       })
     },
 
@@ -101,6 +129,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         future: [...future, circuit],
         selection: validSelection(selection, previous),
         activeStep: null,
+        practice: START,
       })
     },
 
@@ -114,6 +143,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
         future: future.slice(0, -1),
         selection: validSelection(selection, next),
         activeStep: null,
+        practice: START,
       })
     },
 
@@ -152,6 +182,14 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
 
     hideToast(id) {
       if (get().toast?.id === id) set({ toast: null })
+    },
+
+    setMode(mode) {
+      set({ mode, activeStep: null })
+    },
+
+    setPractice(progress) {
+      set({ practice: progress, activeStep: null })
     },
 
     toggleStep(index) {
@@ -215,5 +253,5 @@ function validSelection(selection: Selection, circuit: Circuit): Selection {
 
 /** The app's store. It opens with the circuit in the link, or else test circuit 1. */
 const startup = startupCircuit()
-export const editorStore = createEditorStore(startup.circuit)
+export const editorStore = createEditorStore(startup.circuit, defaultRegistry, startup.practice ? 'practice' : 'worked')
 if (startup.linkProblem) editorStore.getState().showToast(strings.share.badLink)

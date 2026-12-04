@@ -2,7 +2,7 @@ import { strings } from '../i18n'
 import { useEditor } from './hooks'
 import { ExamplesMenu } from './ExamplesMenu'
 import { Icon, type IconName } from './icons'
-import { shareCurrentCircuit } from './share/useLinkSync'
+import { ShareMenu } from './ShareMenu'
 import { editorStore } from './store'
 
 /** Undo, redo, fit, examples and share, in the top bar. */
@@ -16,7 +16,7 @@ export function Toolbar() {
       <ToolButton icon="redo" label={strings.editor.redo} onClick={redo} disabled={!canRedo} />
       <ToolButton icon="fit" label={strings.editor.fit} onClick={requestFit} />
       <ExamplesMenu />
-      <ToolButton icon="share" label={strings.editor.share} onClick={() => void shareCurrentCircuit()} />
+      <ShareMenu />
     </div>
   )
 }

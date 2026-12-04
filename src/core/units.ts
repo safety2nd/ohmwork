@@ -76,6 +76,7 @@ const UNIT_SPELLINGS: Readonly<Record<string, RegExp>> = {
   Ω: /(?:ohms?|Ω|Ω)$/i,
   V: /v$/i,
   A: /a$/i,
+  S: /S$/,
 }
 
 /**

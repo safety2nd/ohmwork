@@ -17,9 +17,10 @@ Free and open source. It runs entirely in your browser: no accounts, no server, 
 - **Draw** resistors, DC voltage and current sources, wires and ground on a grid, with a mouse or a finger.
 - **Solve as you draw.** Every change re-solves the circuit: node voltages, the current through and voltage across every part, power, and the resistance the source sees.
 - **Show the working.** Circuits with one source that reduce in series and parallel get a series–parallel reduction (combine, apply Ohm's law, then divide back out). Everything else gets nodal analysis, with supernodes where voltage sources need them. Tap a step to highlight the parts it uses.
+- **Let the student do it.** Switch to *Your turn* and the working is hidden: the student works out each step on the circuit they drew, and Ohmwork checks every answer against the solver. A wrong answer gets a reason, not just a cross: added parallel resistors as if in series, a divider ratio upside down, a resistor left out of KCL, the total current instead of a branch's share, a wrong sign or prefix.
 - **Animate the current.** Dots run along each branch in the direction of conventional current, faster for bigger currents, each branch in its own colour.
 - **Explain what's wrong** in plain language: no source, an open circuit, a shorted voltage source, voltage sources in parallel, current sources in series, or parts not connected to the rest.
-- **Share** a circuit as a link. Three worked examples are built in.
+- **Share** a circuit as a link, or as an exercise that opens with the working hidden: a teacher draws a circuit, shares the link, and students work it out. Three worked examples are built in.
 
 ## Using it
 
@@ -32,7 +33,8 @@ Free and open source. It runs entirely in your browser: no accounts, no server, 
 | Pan and zoom | Drag empty canvas; pinch, or Ctrl/⌘ + scroll; the fit button shows everything |
 | Rotate or delete | Use the bar that appears over a selected part (or R and Delete on a keyboard) |
 | Undo | The arrows in the top bar, or Ctrl/⌘ + Z |
-| Share | The share button copies a link (or opens your phone's share sheet) |
+| Practise | Tap *Your turn* above the steps, type each answer (prefixes work: `471m`) and press Check. *Hint* shows the formula; *Show me* reveals the step |
+| Share | The share button: *Share this circuit*, or *Share as an exercise* to send it with the working hidden |
 
 Node letters (A, B, C, …) on the canvas match the ones the steps use.
 
@@ -69,7 +71,7 @@ src/
   ui/              React: editor canvas, steps panel (KaTeX), current animation, share links
 ```
 
-The solver produces the numbers; the step generators only explain them. Every number a step works out is checked against the solver in the tests (to within 1e-9 of the circuit's largest voltage or current), and the reduction generator checks itself before it is used.
+The solver produces the numbers; the step generators only explain them. Steps that work out a value also carry an exercise for practice mode: the answer, a hint, and the wrong answers students typically reach (each computed from the circuit, with a message saying what went wrong). The checker accepts answers within 1%, since students round to 3 significant figures, and also recognises a wrong sign, a wrong prefix or a reciprocal. Every number a step works out is checked against the solver in the tests (to within 1e-9 of the circuit's largest voltage or current), and the reduction generator checks itself before it is used.
 
 The linear algebra is written against a small scalar interface (`add`, `sub`, `mul`, `div`, `abs`), so complex numbers can be swapped in for AC analysis later.
 
@@ -108,7 +110,7 @@ A link holds the whole circuit after the `#`, for example (test circuit 1):
 #v1~V1,V,0,2,0,20;R1,R,4,0,0,5;R2,R,4,4,0,10;R3,R,9,2,1,10;R4,R,14,2,1,15;R5,R,19,2,1,20~W1,0,0,2,0;W2,6,0,19,0;W3,0,4,2,4;W4,6,4,19,4
 ```
 
-That is `v1~parts~wires`: each part is `id,prefix,x,y,quarterTurns,values…` and each wire is `id,x1,y1,x2,y2,…`. The address bar follows the circuit as you edit, so reloading keeps your work. Old links keep working: a new format would get a new version prefix.
+That is `v1~parts~wires`: each part is `id,prefix,x,y,quarterTurns,values…` and each wire is `id,x1,y1,x2,y2,…`. Adding `&practice` at the end opens the circuit as an exercise, with the working hidden. The address bar follows the circuit as you edit, so reloading keeps your work. Old links keep working: a new format would get a new version prefix.
 
 ## Deploying
 

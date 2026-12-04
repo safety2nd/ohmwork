@@ -23,6 +23,28 @@ export interface StepResult {
   readonly value: number
 }
 
+/** A wrong answer a student is likely to give, and what it says about their working. */
+export interface ExerciseMistake {
+  readonly value: number
+  readonly message: string
+}
+
+/**
+ * Something the student works out themselves in practice mode: the step's main value, with
+ * the wrong answers students typically reach and a hint.
+ */
+export interface Exercise {
+  /** What is asked for, e.g. "R_{\mathrm{p}} = \,?". */
+  readonly promptLatex: string
+  readonly unit: 'Ω' | 'V' | 'A' | 'S'
+  /** Unrounded correct answer, SI base units. */
+  readonly answer: number
+  /** True when the question gives the direction, so only the size is compared. */
+  readonly magnitude: boolean
+  readonly mistakes: readonly ExerciseMistake[]
+  readonly hint: string
+}
+
 export interface Step {
   readonly title: string
   /** The formula in symbols, e.g. I = V / R. Empty when the step has none. */
@@ -38,6 +60,8 @@ export interface Step {
    * the tests check that, and the reduction generator checks it before it is used.
    */
   readonly results: readonly StepResult[]
+  /** What the student is asked to work out in practice mode (none for steps that only set up). */
+  readonly exercises?: readonly Exercise[]
 }
 
 export type StepMethod = 'reduction' | 'nodal'

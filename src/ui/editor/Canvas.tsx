@@ -33,7 +33,14 @@ type Gesture =
   | { kind: 'wire'; pointerId: number; origin: Point; moved: boolean; start: Point; end: Point; axis: Axis | null; tap: Tap }
   | { kind: 'pinch'; startDistance: number; startMid: Point; startView: View }
 
-export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight: Highlight | null }) {
+interface CanvasProps {
+  readonly analysis: Analysis
+  readonly highlight: Highlight | null
+  /** Keep solved voltages and currents off the labels (practice mode). */
+  readonly hideResults?: boolean
+}
+
+export function Canvas({ analysis, highlight, hideResults = false }: CanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const sizeRef = useRef({ width: 0, height: 0 })
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -241,7 +248,7 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
   const open = useMemo(() => (netlist ? openTerminals(netlist, shown, registry) : []), [netlist, shown])
 
   const faulty = analysis.status === 'error' ? new Set(analysis.error.componentIds) : null
-  const results = analysis.status === 'solved' ? analysis.solution.components : null
+  const results = analysis.status === 'solved' && !hideResults ? analysis.solution.components : null
   const fontSize = labelFontSize(view.zoom)
   // Node letters only once the drag is over: they belong to the solved circuit.
   const tags = useMemo(

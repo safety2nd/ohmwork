@@ -9,6 +9,7 @@ import { useAnalysis, useEditor } from './hooks'
 import { useLinkSync } from './share/useLinkSync'
 import { useKeyboardShortcuts } from './keyboard'
 import { highlightOf } from './steps/highlight'
+import { practicePosition } from './steps/practice'
 import { StepsPanel } from './steps/StepsPanel'
 import { EmptyHint, Toast } from './Toast'
 import { Toolbar } from './Toolbar'
@@ -20,7 +21,14 @@ export function App() {
     [analysis],
   )
   const activeStep = useEditor((s) => s.activeStep)
-  const step = activeStep !== null ? steps?.steps[activeStep] : undefined
+  const mode = useEditor((s) => s.mode)
+  const progress = useEditor((s) => s.practice)
+  // In practice mode the answers stay off the diagram until the student has worked them out,
+  // and the parts of the question being asked are highlighted.
+  const position = mode === 'practice' && steps ? practicePosition(steps.steps, progress) : null
+  const hideResults = position !== null && !position.done
+  const focusStep = activeStep ?? (position && !position.done ? position.step : null)
+  const step = focusStep !== null ? steps?.steps[focusStep] : undefined
   const highlight = useMemo(
     () => (step && analysis.status === 'solved' ? highlightOf(step, analysis.netlist) : null),
     [step, analysis],
@@ -36,7 +44,7 @@ export function App() {
       </header>
       <Palette />
       <main className="stage">
-        <Canvas analysis={analysis} highlight={highlight} />
+        <Canvas analysis={analysis} highlight={highlight} hideResults={hideResults} />
         <PlaceHint />
         <SelectionBar />
         <EmptyHint visible={isEmpty} text={strings.editor.emptyHint} />

@@ -85,6 +85,61 @@ const steps = {
     `${source} is in series with ${partner}, so it carries the same current`,
   sourceKcl: (source: string, node: string) => `Current through ${source} (Kirchhoff's current law at node ${node})`,
   currentSourceVoltage: (source: string) => `Voltage across ${source}`,
+  /** Practice mode: hints, and what a recognised wrong answer says about the working. */
+  exercise: {
+    // Slips that can happen in any step
+    sign: 'Right size, wrong sign. Check which way the current flows or which end is +.',
+    prefix: 'Right digits, wrong size. Check the prefix: m is milli (÷1000), k is kilo (×1000).',
+    reciprocal: "That's the reciprocal. Take 1 ÷ your answer.",
+    // Series and parallel
+    hintParallel: 'Resistors in parallel: add the reciprocals, 1/Rp = 1/Ra + 1/Rb + …, then take 1 ÷ the sum.',
+    hintSeries: 'Resistors in series simply add up.',
+    parallelAsSeries: (names: Names) =>
+      `You added ${listNames(names)} as if they were in series. For resistors in parallel, add the reciprocals: 1/Rp = 1/Ra + 1/Rb + …`,
+    productNotDivided: 'For two resistors in parallel, divide the product by the sum: Ra × Rb / (Ra + Rb).',
+    seriesAsParallel: (names: Names) =>
+      `You combined ${listNames(names)} as if they were in parallel. Resistors in series simply add.`,
+    // Ohm's law
+    hintOhmCurrent: "Ohm's law: I = V / R.",
+    hintOhmVoltage: "Ohm's law: V = I × R.",
+    ohmMultiplied: "Ohm's law is I = V / R. You multiplied instead of dividing.",
+    ohmUpsideDown: "Upside down: Ohm's law is I = V / R.",
+    ohmDivided: 'V = I × R. You divided instead of multiplying.',
+    // Dividers
+    hintVoltageDivider: 'Voltage divider: each resistor takes its share, V × R / Rtotal. Or use Ohm\'s law, V = I × R.',
+    hintCurrentDivider: 'Current divider: each branch takes I × Rp / R. Or use Ohm\'s law, I = V / R.',
+    voltageDividerFlipped:
+      'The ratio is upside down. In a voltage divider each resistor takes R / Rtotal of the voltage, so the bigger resistor takes the bigger share.',
+    wholeVoltage: (name: string) => `That's the voltage across the whole group. ${name} only takes its share.`,
+    currentDividerFlipped:
+      'The ratio is upside down. In a current divider the smaller resistance takes the bigger share: I × Rp / R.',
+    wholeCurrent: (name: string) => `That's the current into the whole parallel group. Only part of it flows through ${name}.`,
+    equalSplit: 'The current only splits equally when the resistors are equal.',
+    // Nodal analysis
+    hintKnownNode: 'A voltage source fixes the difference between its ends: V(+) − V(−) equals its voltage.',
+    sourcePolarity: 'Check which end of the source is +. The + terminal is the higher one.',
+    hintCoefficient: (node: string) =>
+      `Write each current leaving node ${node} as (V_${node} − V_other) / R, then collect the V_${node} terms: each resistor connected to the node adds 1/R.`,
+    hintConstant: 'Move every term with a known voltage, and every current source, to the right-hand side.',
+    leftOut: (name: string, node: string) => `You left out ${name}. Every resistor connected to node ${node} adds 1/R.`,
+    resistancesNotConductances: 'Add the conductances (1/R), not the resistances.',
+    constantSign: 'Check the signs. A term changes sign when it moves to the other side of the equation.',
+    hintSolveOne: 'Divide the right-hand side by the coefficient.',
+    hintSolveMany: 'Solve the equations together, by substitution or elimination.',
+    solveUpsideDown: 'Upside down: divide the right-hand side by the coefficient.',
+    hintBranchCurrent: "Ohm's law with the voltage across the resistor: I = (V_from − V_to) / R.",
+    singleNodeVoltage: (name: string) =>
+      `Use the voltage across ${name}: the difference between the voltages at its two ends, not one of them on its own.`,
+    addedVoltages: 'Subtract the node voltages. The current depends on the difference.',
+    hintSeriesCurrent: 'Parts in series carry the same current.',
+    hintSourceKcl: (node: string) => `Kirchhoff's current law at node ${node}: the current in equals the current out.`,
+    leftOutCurrent: (name: string) => `You left out the current through ${name}.`,
+    currentDirection: (node: string) => `Check the directions at node ${node}: one of the currents flows in, not out.`,
+    hintCurrentSourceVoltage: 'Its voltage is the difference between the voltages at its two ends.',
+    // How a question is asked when the value alone isn't clear
+    coefficientPrompt: (nodeTex: string) => `\\text{coefficient of } ${nodeTex}`,
+    constantPrompt: '\\text{right-hand side}',
+  },
 }
 
 export type StepStrings = typeof steps
@@ -120,6 +175,8 @@ const editor = {
   examples: 'Examples',
   emptyCanvas: 'Empty canvas',
   share: 'Share a link to this circuit',
+  shareCircuit: 'Share this circuit',
+  shareExercise: 'Share as an exercise (working hidden)',
   emptyHint: 'Tap a part above, then tap here to place it. Drag from the end of a part to draw a wire.',
   placeHint: (name: string) => `Tap the canvas to place the ${name.toLowerCase()}`,
   valueHint: 'Prefixes: p n µ m k M G, e.g. 4.7k, 10m, 1M',
@@ -132,6 +189,24 @@ const share = {
   copied: 'Link copied. Anyone who opens it sees this circuit.',
   copyPrompt: 'Copy this link:',
   badLink: "That link doesn't hold a circuit this version can read, so here is an example instead.",
+}
+
+const practice = {
+  worked: 'Worked steps',
+  yourTurn: 'Your turn',
+  intro: 'Work out each step yourself. Ohmwork checks your answer and tells you what went wrong.',
+  progress: (done: number, total: number) => `${done} of ${total} steps`,
+  answerLabel: 'Your answer',
+  check: 'Check',
+  hint: 'Hint',
+  showMe: 'Show me',
+  correct: 'Correct.',
+  wrong: 'Not quite. Check your working, or ask for a hint.',
+  notANumber: 'Type a number, such as 4.62 or 471m.',
+  shown: 'Shown',
+  upcoming: (count: number) => (count === 1 ? '1 more step' : `${count} more steps`),
+  done: 'You worked out every step. The values are back on the diagram.',
+  restart: 'Start again',
 }
 
 const panel = {
@@ -159,6 +234,7 @@ export const en = {
   params,
   editor,
   panel,
+  practice,
   share,
   errors,
   steps,
