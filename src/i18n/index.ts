@@ -4,4 +4,4 @@ import { en } from './en'
 export const strings = en
 
 export { listNames } from './en'
-export type { Strings } from './en'
+export type { StepStrings, Strings } from './en'

@@ -25,7 +25,9 @@ export default defineConfig([
   },
   {
     // The core layer is pure TypeScript: no React, no DOM, no UI imports.
+    // Tests may use KaTeX to check that the generated LaTeX renders.
     files: ['src/core/**/*.ts'],
+    ignores: ['src/core/**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -35,6 +35,38 @@ describe('strings', () => {
     expect(en.errors.disconnected(['R3', 'R4'])).toContain('R3 and R4 are not')
   })
 
+  it('step titles read cleanly', () => {
+    const s = en.steps
+    const titles = [
+      s.parallel(['R3', 'R4', 'R5']),
+      s.series(['R1', 'Rp']),
+      s.totalCurrent('V1'),
+      s.sourceVoltage('I1'),
+      s.voltageDivider('R1'),
+      s.currentDivider('R3'),
+      s.referenceGround('D'),
+      s.referenceVoltageSource('D', 'V1'),
+      s.referenceCurrentSource('D', 'I1'),
+      s.referenceFirstNode('A'),
+      s.knownNode('A', 'V1'),
+      s.kcl('B'),
+      s.kclSupernode(['A', 'B'], ['V2']),
+      s.kclSupernode(['A', 'B', 'C'], ['V2', 'V3']),
+      s.supernodeConstraint('V2'),
+      s.system,
+      s.solveOne('A'),
+      s.solveMany,
+      s.branchCurrent('R1'),
+      s.shorted('R2', 'A'),
+      s.sourceInSeries('V1', 'R1'),
+      s.sourceKcl('V1', 'A'),
+      s.currentSourceVoltage('I1'),
+    ]
+    for (const title of titles) expect(title).not.toMatch(/undefined|\s\s|\s[.,:]/)
+    expect(s.kclSupernode(['A', 'B'], ['V2'])).toContain('V2 joins nodes A and B')
+    expect(s.kclSupernode(['A', 'B', 'C'], ['V2', 'V3'])).toContain('V2 and V3 join nodes A, B and C')
+  })
+
   it('has a title for every example', () => {
     for (const e of examples) expect(en.examples[e.key]).toBeTruthy()
   })

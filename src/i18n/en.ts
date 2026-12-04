@@ -49,12 +49,53 @@ const errors: Record<CircuitErrorCode, (names: Names) => string> = {
     'or parts connected to the rest only through current sources.',
 }
 
+/** Step titles. Names are plain text (R1, Rp, node B); formulas live in the LaTeX fields. */
+const steps = {
+  methods: {
+    reduction: 'Series–parallel reduction',
+    nodal: 'Nodal analysis',
+  },
+  // Series–parallel reduction
+  parallel: (names: Names) => `${listNames(names)} are in parallel`,
+  series: (names: Names) => `${listNames(names)} are in series`,
+  totalCurrent: (source: string) => `Total current from ${source} (Ohm's law)`,
+  sourceVoltage: (source: string) => `Voltage across ${source} (Ohm's law)`,
+  voltageDivider: (name: string) => `Voltage across ${name} (voltage divider)`,
+  currentDivider: (name: string) => `Current through ${name} (current divider)`,
+  // Nodal analysis
+  referenceGround: (node: string) => `Node ${node} is grounded: take it as the reference, 0 V`,
+  referenceVoltageSource: (node: string, source: string) =>
+    `There's no ground symbol, so take node ${node}, at the − terminal of ${source}, as the reference: 0 V`,
+  referenceCurrentSource: (node: string, source: string) =>
+    `There's no ground symbol, so take node ${node}, where current enters ${source}, as the reference: 0 V`,
+  referenceFirstNode: (node: string) => `Take node ${node} as the reference: 0 V`,
+  knownNode: (node: string, source: string) => `${source} sets the voltage of node ${node}`,
+  kcl: (node: string) => `Kirchhoff's current law at node ${node}: the currents leaving it add up to zero`,
+  kclSupernode: (nodes: Names, sources: Names) =>
+    `${listNames(sources)} ${sources.length === 1 ? 'joins' : 'join'} nodes ${listNames(nodes)} into a supernode: ` +
+    'the currents leaving it add up to zero',
+  supernodeConstraint: (source: string) => `${source} fixes the voltage difference inside the supernode`,
+  system: 'Collect the equations',
+  solveOne: (node: string) => `Solve for the voltage at node ${node}`,
+  solveMany: 'Solve the equations for the node voltages',
+  branchCurrent: (name: string) => `Current through ${name} (Ohm's law)`,
+  shorted: (name: string, node: string) =>
+    `${name} has both ends on node ${node}, so it is shorted and no current flows through it`,
+  sourceInSeries: (source: string, partner: string) =>
+    `${source} is in series with ${partner}, so it carries the same current`,
+  sourceKcl: (source: string, node: string) => `Current through ${source} (Kirchhoff's current law at node ${node})`,
+  currentSourceVoltage: (source: string) => `Voltage across ${source}`,
+}
+
+export type StepStrings = typeof steps
+
 export const en = {
   appTitle: 'Ohmwork',
   appTagline: 'Draw a DC circuit and see every voltage and current, worked out step by step.',
   comingSoon: 'The editor is on its way. The solver underneath is ready.',
   empty: 'Add a component from the palette to start.',
   errors,
+  steps,
   examples: {
     seriesParallel: 'Series–parallel',
     wheatstone: 'Wheatstone bridge',
