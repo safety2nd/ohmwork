@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { defaultRegistry, type Analysis, type Netlist, type Point } from '../../core'
 import { strings } from '../../i18n'
 import { useEditor } from '../hooks'
@@ -14,8 +14,8 @@ import { fitCircuit, safeNetlist } from './fit'
 import { measureTextEm } from './measure'
 import { labelFontSize, layoutLabels } from './labels'
 import { layoutNodeTags } from './nodeTags'
-import { moveComponent, route } from './ops'
-import { clampZoom, screenToWorld, snapToGrid, zoomAround, type View } from './viewport'
+import { componentBounds, moveComponent, route } from './ops'
+import { clampZoom, screenToWorld, snapToGrid, worldToScreen, zoomAround, type View } from './viewport'
 
 const registry = defaultRegistry
 
@@ -52,6 +52,20 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
     gestureRef.current = g
     setGestureState(g)
   }
+
+  // A part picked on a phone can end up under the selection bar: slide the view down to show it.
+  useLayoutEffect(() => {
+    if (selection?.kind !== 'component') return
+    const svg = svgRef.current
+    const bar = svg?.parentElement?.querySelector('.selection-bar')
+    const { circuit, view, setView } = editorStore.getState()
+    const c = circuit.components.find((x) => x.id === selection.id)
+    const def = c && registry.get(c.type)
+    if (!svg || !bar || !c || !def) return
+    const top = worldToScreen({ x: 0, y: componentBounds(c, def).minY - 0.5 }, view).y
+    const clear = bar.getBoundingClientRect().bottom - svg.getBoundingClientRect().top + 8
+    if (top < clear) setView({ ...view, y: view.y + (clear - top) })
+  }, [selection])
 
   // Track the canvas size.
   useEffect(() => {
@@ -268,6 +282,9 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
   const bottomRight = screenToWorld({ x: size.width, y: size.height }, view)
   const wirePreview =
     gesture?.kind === 'wire' && gesture.moved ? route(gesture.start, gesture.end, gesture.axis ?? 'horizontal') : null
+  // Where the wire being drawn will end, and whether it will connect to something there.
+  const wireEnd = wirePreview && gesture?.kind === 'wire' ? gesture.end : null
+  const wireEndConnects = wireEnd ? (hitTest(circuit, registry, wireEnd, 0.2)?.kind ?? 'component') !== 'component' : false
   const ghostDef = tool.kind === 'place' ? registry.get(tool.type) : undefined
 
   return (
@@ -361,6 +378,10 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
         </g>
         {wirePreview && (
           <polyline points={wirePreview.map((p) => `${p.x},${p.y}`).join(' ')} className="wire preview" />
+        )}
+        {wirePreview && gesture?.kind === 'wire' && <circle cx={gesture.start.x} cy={gesture.start.y} r={0.3} className="snap" />}
+        {wireEnd && (
+          <circle cx={wireEnd.x} cy={wireEnd.y} r={wireEndConnects ? 0.45 : 0.22} className={`snap${wireEndConnects ? ' connects' : ''}`} />
         )}
         {ghost && ghostDef && (
           <g className="ghost">

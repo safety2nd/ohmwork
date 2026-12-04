@@ -60,3 +60,45 @@ test('opens on test circuit 1, explains it, highlights a step, and re-solves aft
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.9 } })
   await expect(panel).toContainText('R6 is not connected to the rest of the circuit')
 })
+
+test('opens shared links, explains errors, loads examples and shares the circuit', async ({ page, context }, testInfo) => {
+  const panel = page.locator('.panel')
+
+  // A link to a circuit with a wire straight across V1.
+  await page.goto('./#v1~V1,V,0,2,0,9;R1,R,4,2,1,100~W1,0,0,4,0;W2,0,4,4,4;W3,0,0,0,4')
+  await expect(panel).toContainText('V1 is shorted')
+  await expect(panel).toContainText('The parts involved are shown in red.')
+  await expect(page.locator('[data-id="V1"]')).toHaveClass(/faulty/)
+
+  // The examples menu loads the Wheatstone bridge, and the address bar follows the circuit.
+  await page.getByRole('button', { name: 'Examples' }).click()
+  await page.getByRole('menuitem', { name: 'Wheatstone bridge' }).click()
+  await expect(panel).toContainText('Nodal analysis')
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain('R5,R,10,5,0,500')
+
+  // An empty canvas explains how to start.
+  await page.getByRole('button', { name: 'Examples' }).click()
+  await page.getByRole('menuitem', { name: 'Empty canvas' }).click()
+  await expect(page.locator('.empty-hint')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(panel).toContainText('Nodal analysis')
+
+  // Share copies a link that opens the same circuit (desktop; phones use the share sheet).
+  if (testInfo.project.name === 'desktop') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.getByRole('button', { name: 'Share a link to this circuit' }).click()
+    await expect(page.locator('.toast')).toContainText('Link copied')
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    expect(link).toContain('/ohmwork/#v1~')
+    const other = await context.newPage()
+    await other.goto(link)
+    await expect(other.locator('.panel')).toContainText('Nodal analysis')
+    await expect(other.locator('[data-label="R5"]')).toContainText('1.18 mA')
+  }
+
+  // A link that can't be read falls back to test circuit 1, and says so.
+  await page.goto('about:blank')
+  await page.goto('./#v1~this-is-not-a-circuit')
+  await expect(page.locator('.toast')).toContainText("doesn't hold a circuit")
+  await expect(panel).toContainText('Series–parallel reduction')
+})

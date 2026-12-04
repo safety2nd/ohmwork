@@ -117,14 +117,26 @@ const editor = {
   wire: 'Wire',
   play: 'Play the current animation',
   pause: 'Pause the current animation',
+  examples: 'Examples',
+  emptyCanvas: 'Empty canvas',
+  share: 'Share a link to this circuit',
+  emptyHint: 'Tap a part above, then tap here to place it. Drag from the end of a part to draw a wire.',
   placeHint: (name: string) => `Tap the canvas to place the ${name.toLowerCase()}`,
   valueHint: 'Prefixes: p n µ m k M G, e.g. 4.7k, 10m, 1M',
   invalidNumber: 'Type a number, such as 4.7k, 10m or 1M',
   outOfRange: (min: string, max: string) => `Use a value from ${min} to ${max}`,
 }
 
+const share = {
+  title: 'Ohmwork circuit',
+  copied: 'Link copied. Anyone who opens it sees this circuit.',
+  copyPrompt: 'Copy this link:',
+  badLink: "That link doesn't hold a circuit this version can read, so here is an example instead.",
+}
+
 const panel = {
   heading: 'Worked steps',
+  errorHint: 'The parts involved are shown in red.',
   equivalentResistance: (source: string) => `Resistance seen by ${source}`,
   methodIntro: {
     reduction:
@@ -147,6 +159,7 @@ export const en = {
   params,
   editor,
   panel,
+  share,
   errors,
   steps,
   examples: {

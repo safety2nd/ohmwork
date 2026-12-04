@@ -13,9 +13,10 @@ export function StepsPanel({ analysis, steps }: { analysis: Analysis; steps: Ste
       <h2 id="panel-heading">{strings.panel.heading}</h2>
       {analysis.status === 'empty' && <p className="status">{strings.empty}</p>}
       {analysis.status === 'error' && (
-        <p className="status error" role="alert">
-          {strings.errors[analysis.error.code](analysis.error.componentIds)}
-        </p>
+        <div className="status error" role="alert">
+          <p>{strings.errors[analysis.error.code](analysis.error.componentIds)}</p>
+          {analysis.error.componentIds.length > 0 && <p className="error-hint">{strings.panel.errorHint}</p>}
+        </div>
       )}
       {analysis.status === 'solved' && !steps && <p className="status">{strings.panel.unavailable}</p>}
       {analysis.status === 'solved' && steps && (

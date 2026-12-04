@@ -10,6 +10,8 @@ const ICONS = {
   close: ['M18 6 6 18', 'M6 6l12 12'],
   play: ['M7 4.5v15l12-7.5z'],
   pause: ['M8.5 5v14', 'M15.5 5v14'],
+  examples: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
+  share: ['M12 15V3', 'm7 8 5-5 5 5', 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6'],
 } as const
 
 export type IconName = keyof typeof ICONS

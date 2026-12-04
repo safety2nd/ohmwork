@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { defaultRegistry, examples, type Circuit, type Point, type Registry } from '../core'
+import { defaultRegistry, type Circuit, type Point, type Registry } from '../core'
+import { strings } from '../i18n'
 import {
   addComponent,
   addWire,
@@ -10,6 +11,7 @@ import {
   setParam,
 } from './editor/ops'
 import { DEFAULT_ZOOM, type View } from './editor/viewport'
+import { startupCircuit } from './share/location'
 
 export type Selection = { readonly kind: 'component' | 'wire'; readonly id: string } | null
 
@@ -34,6 +36,8 @@ export interface EditorState {
   readonly activeStep: number | null
   /** Whether the current animation is running. */
   readonly playing: boolean
+  /** A short message shown over the canvas for a moment. */
+  readonly toast: { readonly id: number; readonly message: string } | null
 
   /** Replace the circuit, recording the old one for undo. */
   commit(next: Circuit, selection?: Selection): void
@@ -47,6 +51,8 @@ export interface EditorState {
   /** Highlight a step's parts; the same step again (or null) clears it. */
   toggleStep(index: number | null): void
   togglePlaying(): void
+  showToast(message: string): void
+  hideToast(id: number): void
   loadCircuit(circuit: Circuit): void
 
   placeComponent(type: string, position: Point): void
@@ -71,6 +77,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
     fitRequest: 1,
     activeStep: null,
     playing: !prefersReducedMotion(),
+    toast: null,
 
     commit(next, selection) {
       const { circuit, past } = get()
@@ -139,6 +146,14 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
       set((s) => ({ playing: !s.playing }))
     },
 
+    showToast(message) {
+      set((s) => ({ toast: { id: (s.toast?.id ?? 0) + 1, message } }))
+    },
+
+    hideToast(id) {
+      if (get().toast?.id === id) set({ toast: null })
+    },
+
     toggleStep(index) {
       set((s) => ({ activeStep: index === null || s.activeStep === index ? null : index }))
     },
@@ -198,5 +213,7 @@ function validSelection(selection: Selection, circuit: Circuit): Selection {
   return exists ? selection : null
 }
 
-/** The app's store. It opens with the first example (test circuit 1) loaded. */
-export const editorStore = createEditorStore(examples[0].circuit)
+/** The app's store. It opens with the circuit in the link, or else test circuit 1. */
+const startup = startupCircuit()
+export const editorStore = createEditorStore(startup.circuit)
+if (startup.linkProblem) editorStore.getState().showToast(strings.share.badLink)
