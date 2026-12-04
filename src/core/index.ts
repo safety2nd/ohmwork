@@ -1,0 +1,13 @@
+/** Public API of the core layer. The UI imports from here. */
+export type { CircuitError, CircuitErrorCode } from './errors'
+export { examples, type Example, type ExampleKey } from './examples'
+export { builtInComponents, defaultRegistry } from './model/components'
+export { rotatePoint, toWorld, pointKey } from './model/geometry'
+export type { ComponentDef, ComponentKind, ParamDef, Registry, SymbolDef, TerminalDef } from './model/registry'
+export { createRegistry, resolveParams } from './model/registry'
+export type { Circuit, ComponentInstance, Point, Rotation, Wire } from './model/types'
+export { buildNetlist, nodeName } from './netlist/extract'
+export type { NetBranch, NetElement, NetNode, Netlist, WireSegment } from './netlist/types'
+export { analyzeCircuit, equivalentResistance, solveNetlist } from './solver/analyze'
+export type { Analysis, ComponentResult, Solution } from './solver/analyze'
+export { realScalar, type Scalar } from './solver/scalar'

@@ -1,0 +1,65 @@
+/**
+ * Every string the student sees lives in this file, so the app can be translated later
+ * by adding a sibling file with the same shape.
+ */
+import type { CircuitErrorCode } from '../core/errors'
+import type { ExampleKey } from '../core/examples'
+
+type Names = readonly string[]
+
+/** "R1", "R1 and R2", "R1, R2 and R3" */
+export function listNames(names: Names): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+const isAre = (names: Names) => (names.length === 1 ? 'is' : 'are')
+const itThem = (names: Names) => (names.length === 1 ? 'it' : 'them')
+
+const errors: Record<CircuitErrorCode, (names: Names) => string> = {
+  unknownComponent: (names) =>
+    `${listNames(names)} ${isAre(names)} a kind of part this version doesn't know. Delete ${itThem(names)} to continue.`,
+  invalidValue: (names) =>
+    `${listNames(names)} ${names.length === 1 ? 'has a value' : 'have values'} outside the allowed range. ` +
+    'Resistances go from 1 mΩ to 1 GΩ; voltages up to 1 MV and currents up to 1 MA, either way round.',
+  noSource: () => 'Add a voltage or current source. Without one, nothing pushes current around the circuit.',
+  voltageSourceShorted: (names) =>
+    `${listNames(names)} ${isAre(names)} shorted: a wire joins the + and − terminals directly. ` +
+    'An ideal voltage source with nothing but a wire across it would drive an infinite current. Remove the wire or put a resistor in its path.',
+  disconnected: (names) =>
+    `${listNames(names)} ${isAre(names)} not connected to the rest of the circuit. Connect ${itThem(names)} with a wire, or delete ${itThem(names)}.`,
+  openCircuit: (names) =>
+    `Open circuit: ${listNames(names)} ${isAre(names)} not part of a closed loop, so no current can flow through ${itThem(names)}. ` +
+    'Check that both ends are connected.',
+  voltageSourcesConflict: (names) =>
+    names.length === 2
+      ? `${listNames(names)} are connected in parallel but have different voltages. ` +
+        'Two ideal voltage sources in parallel must have the same voltage, otherwise the current between them would be infinite.'
+      : `${listNames(names)} form a loop of voltage sources whose voltages don't add up to zero, which breaks Kirchhoff's voltage law. ` +
+        'Change a value or put a resistor in the loop.',
+  voltageSourcesParallel: (names) =>
+    names.length === 2
+      ? `${listNames(names)} are connected directly in parallel. They agree on the voltage, but there is no way to tell how the current splits between them. Remove one of them.`
+      : `${listNames(names)} form a loop made only of voltage sources, so the current around it can't be worked out. Remove one of them or put a resistor in the loop.`,
+  currentSourcesSeries: (names) =>
+    `${listNames(names)} are current sources in series with nothing else to carry current where they meet. ` +
+    'Each one tries to force its own current, so the circuit has no consistent solution. Remove one, or connect a resistor across one of them.',
+  singular: () =>
+    "This circuit can't be solved: its equations have no single answer. Look for loops made only of voltage sources, " +
+    'or parts connected to the rest only through current sources.',
+}
+
+export const en = {
+  appTitle: 'Circuit solver',
+  appTagline: 'Draw a DC circuit and see every voltage and current, worked out step by step.',
+  comingSoon: 'The editor is on its way. The solver underneath is ready.',
+  empty: 'Add a component from the palette to start.',
+  errors,
+  examples: {
+    seriesParallel: 'Series–parallel',
+    wheatstone: 'Wheatstone bridge',
+    twoSources: 'Two sources',
+  } satisfies Record<ExampleKey, string>,
+}
+
+export type Strings = typeof en
