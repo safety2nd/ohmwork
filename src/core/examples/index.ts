@@ -47,21 +47,21 @@ export const seriesParallel: Circuit = {
  */
 export const wheatstone: Circuit = {
   components: [
-    part('V1', 'voltageSource', 0, 5, 0, { voltage: 10 }),
+    part('V1', 'voltageSource', 0, 6, 0, { voltage: 10 }),
     part('R1', 'resistor', 4, 2, 90, { resistance: 100 }),
     part('R2', 'resistor', 16, 2, 90, { resistance: 200 }),
-    part('R3', 'resistor', 4, 8, 90, { resistance: 300 }),
-    part('R4', 'resistor', 16, 8, 90, { resistance: 400 }),
-    part('R5', 'resistor', 10, 5, 0, { resistance: 500 }),
-    part('GND1', 'ground', 0, 10, 0),
+    part('R3', 'resistor', 4, 10, 90, { resistance: 300 }),
+    part('R4', 'resistor', 16, 10, 90, { resistance: 400 }),
+    part('R5', 'resistor', 10, 6, 0, { resistance: 500 }),
+    part('GND1', 'ground', 0, 12, 0),
   ],
   wires: [
-    wire('W1', [0, 3], [0, 0], [16, 0]),
-    wire('W2', [0, 7], [0, 10], [16, 10]),
-    wire('W3', [4, 4], [4, 6]),
-    wire('W4', [16, 4], [16, 6]),
-    wire('W5', [4, 5], [8, 5]),
-    wire('W6', [12, 5], [16, 5]),
+    wire('W1', [0, 4], [0, 0], [16, 0]),
+    wire('W2', [0, 8], [0, 12], [16, 12]),
+    wire('W3', [4, 4], [4, 8]),
+    wire('W4', [16, 4], [16, 8]),
+    wire('W5', [4, 6], [8, 6]),
+    wire('W6', [12, 6], [16, 6]),
   ],
 }
 

@@ -74,7 +74,7 @@ test('opens shared links, explains errors, loads examples and shares the circuit
   await page.getByRole('button', { name: 'Examples' }).click()
   await page.getByRole('menuitem', { name: 'Wheatstone bridge' }).click()
   await expect(panel).toContainText('Nodal analysis')
-  await expect.poll(() => page.evaluate(() => location.hash)).toContain('R5,R,10,5,0,500')
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain('R5,R,10,6,0,500')
 
   // An empty canvas explains how to start.
   await page.getByRole('button', { name: 'Examples' }).click()

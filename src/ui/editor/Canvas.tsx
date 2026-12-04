@@ -266,6 +266,8 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
     }
     return styles
   }, [flows, analysis, circuit])
+  // Text is measured at the size it is drawn; re-lay out when that size changes.
+  const labelPx = Math.round(fontSize * view.zoom)
   const labels = useMemo(
     () =>
       layoutLabels(shown, registry, results, {
@@ -273,8 +275,9 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
         obstacles: tags.map((t) => t.box),
         currentStyle,
         measure: measureTextEm,
+        zoom: labelPx / fontSize,
       }),
-    [shown, results, fontSize, tags, currentStyle],
+    [shown, results, fontSize, tags, currentStyle, labelPx],
   )
   const lit = highlight?.ids
   const state = (id: string) => (lit ? (lit.has(id) ? 'lit' : 'dim') : '')
@@ -353,16 +356,6 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
           ))}
         </g>
         <g>
-          {[...labels.values()].map((layout) => (
-            <ComponentLabel
-              key={layout.componentId}
-              layout={layout}
-              fontSize={fontSize}
-              emphasis={state(layout.componentId)}
-            />
-          ))}
-        </g>
-        <g>
           {tags.map((t) => (
             <g
               key={t.node}
@@ -394,6 +387,18 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
             />
           </g>
         )}
+      </g>
+      {/* Labels sit in their own unscaled layer so their text is drawn at real pixel sizes. */}
+      <g transform={`translate(${view.x} ${view.y})`}>
+        {[...labels.values()].map((layout) => (
+          <ComponentLabel
+            key={layout.componentId}
+            layout={layout}
+            fontSize={fontSize}
+            zoom={view.zoom}
+            emphasis={state(layout.componentId)}
+          />
+        ))}
       </g>
     </svg>
   )

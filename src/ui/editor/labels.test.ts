@@ -34,6 +34,24 @@ describe('layoutLabels', () => {
   })
 })
 
+describe('crowded labels', () => {
+  it('drop the voltage rather than overlap when there is no clear spot', () => {
+    const circuit = examples[1].circuit // the bridge, at the text size a 375 px phone ends up with
+    const analysis = analyzeCircuit(circuit)
+    if (analysis.status !== 'solved') throw new Error('unsolved')
+    for (const fontSize of [0.65, 0.7]) {
+      const layouts = [...layoutLabels(circuit, defaultRegistry, analysis.solution.components, { fontSize }).values()]
+      const boxes = layouts.flatMap((l) => l.boxes.map((box) => ({ id: l.componentId, box })))
+      for (const a of boxes) for (const b of boxes) if (a.id !== b.id) expect(overlaps(a.box, b.box)).toBe(false)
+      // Every label keeps its name and its current.
+      for (const l of layouts) {
+        expect(l.rows.some((r) => r.kind === 'name')).toBe(true)
+        expect(l.rows.some((r) => r.kind === 'current')).toBe(true)
+      }
+    }
+  })
+})
+
 describe('segmentCrossesBox', () => {
   const box = { minX: 0, minY: 0, maxX: 2, maxY: 1 }
   it('detects segments through, into and past the box', () => {

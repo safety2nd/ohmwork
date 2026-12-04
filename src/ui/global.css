@@ -423,6 +423,12 @@ button {
   stroke-width: 0.07;
 }
 
+.label text,
+.node-tag text {
+  /* Labels are drawn tiny and scaled up; exact (unhinted) metrics keep their width predictable. */
+  text-rendering: geometricPrecision;
+}
+
 .label text {
   fill: var(--text);
   stroke: var(--bg);

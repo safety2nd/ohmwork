@@ -89,7 +89,7 @@ describe('computeFlows', () => {
     }
     const { flows } = solved(balanced)
     expect(flows.tracks.find((t) => t.componentId === 'R5')?.current).toBe(0)
-    expect(segment(flows.tracks, [4, 5], [8, 5]).current).toBe(0)
+    expect(segment(flows.tracks, [4, 6], [8, 6]).current).toBe(0)
   })
 
   it('handles current returning through separate ground symbols', () => {

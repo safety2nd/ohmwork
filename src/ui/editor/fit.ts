@@ -12,7 +12,7 @@ export function fitCircuit(
   circuit: Circuit,
   registry: Registry,
   size: Size,
-  measure?: (text: string) => number,
+  measure?: (text: string, px: number) => number,
   padding = 12,
 ): View | null {
   const parts = circuitBounds(circuit, registry)
@@ -28,7 +28,7 @@ export function fitCircuit(
     const fontSize = labelFontSize(view.zoom)
     const tags = netlist ? layoutNodeTags(netlist, circuit, registry, fontSize * 0.8) : []
     const obstacles = tags.map((t) => t.box)
-    const labels = layoutLabels(circuit, registry, results, { fontSize, obstacles, currentStyle: arrows, measure })
+    const labels = layoutLabels(circuit, registry, results, { fontSize, obstacles, currentStyle: arrows, measure, zoom: view.zoom })
     let bounds = parts
     for (const t of tags) bounds = unionBounds(bounds, t.box)
     for (const l of labels.values()) for (const box of l.boxes) bounds = unionBounds(bounds, box)

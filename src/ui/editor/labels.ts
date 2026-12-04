@@ -28,6 +28,9 @@ export interface LabelLayout {
   readonly boxes: readonly Bounds[]
 }
 
+/** Cost of a label spot that overlaps a part, another label or a node letter. */
+const COLLISION = 10
+
 /** Label size in world units at normal zoom. */
 export const LABEL_SIZE = 0.5
 /** Labels never get smaller than this on screen (px), however far out the view is zoomed. */
@@ -45,8 +48,10 @@ export interface LabelOptions {
   readonly obstacles?: readonly Bounds[]
   /** Per component: an arrow for the current's direction and its branch colour. */
   readonly currentStyle?: ReadonlyMap<string, { arrow: string; color: string }>
-  /** Width of a piece of text in em. Defaults to an estimate; the canvas measures real text. */
-  readonly measure?: (text: string) => number
+  /** Width of a piece of text in em at a given pixel size. Defaults to an estimate; the canvas measures real text. */
+  readonly measure?: (text: string, px: number) => number
+  /** Pixels per world unit, so text can be measured at the size it is drawn. */
+  readonly zoom?: number
 }
 
 interface Block {
@@ -64,7 +69,8 @@ export function layoutLabels(
   results: Readonly<Record<string, ComponentResult>> | null,
   options: LabelOptions,
 ): Map<string, LabelLayout> {
-  const { fontSize, obstacles = [], currentStyle = new Map(), measure = estimateTextEm } = options
+  const { fontSize, obstacles = [], currentStyle = new Map(), measure = estimateTextEm, zoom = 28 } = options
+  const width = (text: string) => measure(text, fontSize * zoom)
   const parts = circuit.components.flatMap((c) => {
     const def = registry.get(c.type)
     return def ? [{ c, def, bounds: componentBounds(c, def) }] : []
@@ -90,50 +96,62 @@ export function layoutLabels(
         resultRows.push({ kind: 'current', text: style?.arrow ? `${amps} ${style.arrow}` : amps, color: style?.color })
       }
     }
-    const all = [nameRow, ...resultRows]
     const cx = (b.minX + b.maxX) / 2
     const cy = (b.minY + b.maxY) / 2
     const horizontal = b.maxX - b.minX >= b.maxY - b.minY
 
     // Spots to try, best first. Text over a wire costs a little (the halo keeps it readable);
     // text over a part, a node letter or another label costs a lot.
-    const nameAbove: Block = { rows: [nameRow], anchor: 'middle', x: cx, bottom: b.minY - gap }
-    const beside = (rows: Block['rows'], side: 'right' | 'left'): Block => ({
-      rows,
-      anchor: side === 'right' ? 'start' : 'end',
-      x: side === 'right' ? b.maxX + gap : b.minX - gap,
-      top: cy - (rows.length * line) / 2,
-    })
-    const withResults = (first: Block, rest: Block): Block[] => (resultRows.length ? [first, rest] : [first])
-    const candidates: Block[][] = horizontal
-      ? [
-          withResults(nameAbove, { rows: resultRows, anchor: 'middle', x: cx, top: b.maxY + gap }),
-          [{ rows: all, anchor: 'middle', x: cx, bottom: b.minY - gap }],
-          [{ rows: all, anchor: 'middle', x: cx, top: b.maxY + gap }],
-          withResults(nameAbove, beside(resultRows, 'right')),
-          withResults(nameAbove, beside(resultRows, 'left')),
-          [beside(all, 'right')],
-          [beside(all, 'left')],
-        ]
-      : [
-          [beside(all, 'right')],
-          [beside(all, 'left')],
-          [{ rows: all, anchor: 'middle', x: cx, bottom: b.minY - gap }],
-          [{ rows: all, anchor: 'middle', x: cx, top: b.maxY + gap }],
-        ]
-
-    let best: { blocks: Block[]; boxes: Bounds[]; cost: number } | null = null
-    for (const blocks of candidates) {
-      const boxes = blocks.map((block) => blockBox(block, fontSize, line, measure))
-      let cost = 0
-      for (const box of boxes) {
-        for (const other of parts) if (other.c !== c && overlaps(box, other.bounds)) cost += 10
-        for (const label of placed) if (overlaps(box, label)) cost += 10
-        for (const other of obstacles) if (overlaps(box, other)) cost += 10
-        for (const [p, q] of segments) if (segmentCrossesBox(p, q, box)) cost += 1
+    const candidatesFor = (resultRows: Block['rows']): Block[][] => {
+      const all = [nameRow, ...resultRows]
+      const nameAbove: Block = { rows: [nameRow], anchor: 'middle', x: cx, bottom: b.minY - gap }
+      const beside = (rows: Block['rows'], side: 'right' | 'left'): Block => ({
+        rows,
+        anchor: side === 'right' ? 'start' : 'end',
+        x: side === 'right' ? b.maxX + gap : b.minX - gap,
+        top: cy - (rows.length * line) / 2,
+      })
+      const withResults = (first: Block, rest: Block): Block[] => (resultRows.length ? [first, rest] : [first])
+      return horizontal
+        ? [
+            withResults(nameAbove, { rows: resultRows, anchor: 'middle', x: cx, top: b.maxY + gap }),
+            [{ rows: all, anchor: 'middle', x: cx, bottom: b.minY - gap }],
+            [{ rows: all, anchor: 'middle', x: cx, top: b.maxY + gap }],
+            withResults(nameAbove, beside(resultRows, 'right')),
+            withResults(nameAbove, beside(resultRows, 'left')),
+            [beside(all, 'right')],
+            [beside(all, 'left')],
+          ]
+        : [
+            [beside(all, 'right')],
+            [beside(all, 'left')],
+            [{ rows: all, anchor: 'middle', x: cx, bottom: b.minY - gap }],
+            [{ rows: all, anchor: 'middle', x: cx, top: b.maxY + gap }],
+          ]
+    }
+    const pick = (candidates: Block[][]) => {
+      let chosen: { blocks: Block[]; boxes: Bounds[]; cost: number } | null = null
+      for (const blocks of candidates) {
+        const boxes = blocks.map((block) => blockBox(block, fontSize, line, width))
+        let cost = 0
+        for (const box of boxes) {
+          for (const other of parts) if (other.c !== c && overlaps(box, other.bounds)) cost += COLLISION
+          for (const label of placed) if (overlaps(box, label)) cost += COLLISION
+          for (const other of obstacles) if (overlaps(box, other)) cost += COLLISION
+          for (const [p, q] of segments) if (segmentCrossesBox(p, q, box)) cost += 1
+        }
+        if (!chosen || cost < chosen.cost) chosen = { blocks, boxes, cost }
+        if (cost === 0) break
       }
-      if (!best || cost < best.cost) best = { blocks, boxes, cost }
-      if (cost === 0) break
+      return chosen
+    }
+
+    let best = pick(candidatesFor(resultRows))
+    // Crowded (common on a narrow phone, where labels keep a minimum size on screen): drop the
+    // voltage, which the steps also give, rather than draw text over text. Zooming in brings it back.
+    if (best && best.cost >= COLLISION && resultRows.some((r) => r.kind === 'voltage')) {
+      const compact = pick(candidatesFor(resultRows.filter((r) => r.kind !== 'voltage')))
+      if (compact && compact.cost < COLLISION) best = compact
     }
     if (!best) continue
     placed.push(...best.boxes)
@@ -147,12 +165,13 @@ export function layoutLabels(
 }
 
 function blockBox(block: Block, fontSize: number, line: number, measure: (text: string) => number): Bounds {
-  // Plus a little for the dark halo drawn round the text.
-  const width = (Math.max(...block.rows.map((r) => measure(r.text))) + 0.3) * fontSize
+  const width = Math.max(...block.rows.map((r) => measure(r.text))) * fontSize
   const height = block.rows.length * line
   const top = block.top ?? (block.bottom as number) - height
   const left = block.anchor === 'start' ? block.x : block.anchor === 'end' ? block.x - width : block.x - width / 2
-  return { minX: left, minY: top, maxX: left + width, maxY: top + height }
+  // Room on both sides for the dark halo drawn round the text, so neighbours never touch.
+  const pad = fontSize * 0.25
+  return { minX: left - pad, minY: top, maxX: left + width + pad, maxY: top + height }
 }
 
 export function overlaps(a: Bounds, b: Bounds): boolean {
