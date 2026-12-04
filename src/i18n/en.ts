@@ -50,7 +50,7 @@ const errors: Record<CircuitErrorCode, (names: Names) => string> = {
 }
 
 export const en = {
-  appTitle: 'Circuit solver',
+  appTitle: 'Ohmwork',
   appTagline: 'Draw a DC circuit and see every voltage and current, worked out step by step.',
   comingSoon: 'The editor is on its way. The solver underneath is ready.',
   empty: 'Add a component from the palette to start.',
