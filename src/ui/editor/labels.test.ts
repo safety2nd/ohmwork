@@ -10,7 +10,7 @@ describe('layoutLabels', () => {
       const analysis = analyzeCircuit(circuit)
       const results = analysis.status === 'solved' ? analysis.solution.components : null
       for (const fontSize of [0.5, 0.6]) {
-        const layouts = [...layoutLabels(circuit, defaultRegistry, results, fontSize).values()]
+        const layouts = [...layoutLabels(circuit, defaultRegistry, results, { fontSize }).values()]
         const boxes = layouts.flatMap((l) => l.boxes.map((box) => ({ id: l.componentId, box })))
         for (const a of boxes) {
           for (const b of boxes) if (a !== b && a.id !== b.id) expect(overlaps(a.box, b.box)).toBe(false)
@@ -27,7 +27,7 @@ describe('layoutLabels', () => {
     const circuit = examples[1].circuit
     const analysis = analyzeCircuit(circuit)
     if (analysis.status !== 'solved') throw new Error('unsolved')
-    const layouts = layoutLabels(circuit, defaultRegistry, analysis.solution.components, 0.5)
+    const layouts = layoutLabels(circuit, defaultRegistry, analysis.solution.components, { fontSize: 0.5 })
     expect([...layouts.keys()].sort()).toEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'V1'])
     expect(layouts.get('R5')?.rows.map((r) => r.text)).toEqual(['R5 500 Ω', '588 mV', '1.18 mA'])
     expect(layouts.get('V1')?.rows.map((r) => r.text)).toEqual(['V1 10 V', '41.8 mA'])

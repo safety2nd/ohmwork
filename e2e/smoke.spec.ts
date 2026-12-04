@@ -18,6 +18,19 @@ test('opens on test circuit 1, explains it, highlights a step, and re-solves aft
   await expect(steps.first()).toContainText('R3, R4 and R5 are in parallel')
   await expect(steps.first().locator('.katex').first()).toBeVisible()
 
+  // Current is animated: dots run along every branch, and R3's label shows its current's direction.
+  const dots = page.locator('.flow-dots .dots')
+  await expect(dots).toHaveCount(14)
+  await expect(r3.locator('.label-current')).toHaveText('471 mA ↓')
+  const offset = () => dots.first().evaluate((el) => (el as SVGElement).style.strokeDashoffset)
+  const before = await offset()
+  await expect.poll(offset).not.toBe(before)
+  await page.getByRole('button', { name: 'Pause the current animation' }).click()
+  const paused = await offset()
+  await page.waitForTimeout(200)
+  expect(await offset()).toBe(paused)
+  await page.getByRole('button', { name: 'Play the current animation' }).click()
+
   // Tapping a step highlights its parts and fades the rest; tapping again clears it.
   await steps.first().click()
   await expect(page.locator('g.part.lit')).toHaveCount(3)

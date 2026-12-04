@@ -115,6 +115,8 @@ const editor = {
   done: 'Done',
   cancel: 'Cancel',
   wire: 'Wire',
+  play: 'Play the current animation',
+  pause: 'Pause the current animation',
   placeHint: (name: string) => `Tap the canvas to place the ${name.toLowerCase()}`,
   valueHint: 'Prefixes: p n µ m k M G, e.g. 4.7k, 10m, 1M',
   invalidNumber: 'Type a number, such as 4.7k, 10m or 1M',

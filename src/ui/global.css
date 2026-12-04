@@ -317,6 +317,42 @@ button {
   opacity: 0.45;
 }
 
+/* Current animation: wires in their branch colour, dots moving with the current. */
+
+.flow-wire {
+  fill: none;
+  stroke-width: 0.09;
+  stroke-linecap: round;
+}
+
+.flow-dots .dots {
+  fill: none;
+  stroke-width: 0.24;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1;
+}
+
+.flow-dots .dots.dim {
+  opacity: 0.2;
+}
+
+.canvas.highlighting .flow-wire {
+  display: none;
+}
+
+.flow-toggle {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}
+
+.flow-toggle .icon {
+  fill: currentColor;
+}
+
 /* A worked step is highlighted: its parts in orange, everything else faded. */
 
 .part.lit .symbol-stroke,

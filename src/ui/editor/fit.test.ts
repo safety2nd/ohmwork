@@ -19,7 +19,10 @@ describe('fitCircuit', () => {
       if (analysis.status !== 'solved') throw new Error('unsolved')
       const fontSize = labelFontSize(view.zoom)
       const tags = layoutNodeTags(analysis.netlist, circuit, defaultRegistry, fontSize * 0.8)
-      const labels = layoutLabels(circuit, defaultRegistry, analysis.solution.components, fontSize, tags.map((t) => t.box))
+      const labels = layoutLabels(circuit, defaultRegistry, analysis.solution.components, {
+        fontSize,
+        obstacles: tags.map((t) => t.box),
+      })
       const boxes = [...tags.map((t) => t.box), ...[...labels.values()].flatMap((l) => l.boxes)]
       for (const box of boxes) {
         const topLeft = worldToScreen({ x: box.minX, y: box.minY }, view)

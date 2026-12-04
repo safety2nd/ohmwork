@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { generateSteps } from '../core'
 import { strings } from '../i18n'
+import { FlowToggle } from './animation/FlowToggle'
 import { Canvas } from './editor/Canvas'
 import { Palette, PlaceHint } from './editor/Palette'
 import { SelectionBar } from './editor/SelectionBar'
@@ -34,6 +35,7 @@ export function App() {
         <Canvas analysis={analysis} highlight={highlight} />
         <PlaceHint />
         <SelectionBar />
+        <FlowToggle visible={analysis.status === 'solved'} />
       </main>
       <StepsPanel analysis={analysis} steps={steps} />
     </div>

@@ -415,7 +415,7 @@ describe('random circuits', () => {
       if (analyzeCircuit(circuit).status !== 'solved') continue
       explain(circuit)
     }
-  })
+  }, 30_000) // renders every formula with KaTeX: under a second normally, more on a slow CI runner
 
   it('every single-source series-parallel circuit uses reduction', () => {
     for (let trial = 0; trial < 100; trial++) {
@@ -445,5 +445,5 @@ describe('random circuits', () => {
       const { result } = explain(circuitFromConnections(connections))
       expect(result.method).toBe('reduction')
     }
-  })
+  }, 30_000)
 })

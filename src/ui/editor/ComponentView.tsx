@@ -41,15 +41,22 @@ interface LabelProps {
 /** A component's name and value, plus its voltage and current once solved, where layoutLabels put them. */
 export const ComponentLabel = memo(function ComponentLabel({ layout, fontSize, emphasis }: LabelProps) {
   return (
-    <g className={`label ${emphasis}`} data-label={layout.componentId} fontSize={fontSize} strokeWidth={fontSize * 0.35} textAnchor={layout.anchor}>
+    <g className={`label ${emphasis}`} data-label={layout.componentId} fontSize={fontSize} strokeWidth={fontSize * 0.35}>
       {layout.rows.map((row) =>
         row.kind === 'name' ? (
-          <text key={row.kind} x={row.x} y={row.y}>
+          <text key={row.kind} x={row.x} y={row.y} textAnchor={row.anchor}>
             <tspan className="label-name">{layout.componentId}</tspan>
             {row.value && <tspan className="label-value"> {row.value}</tspan>}
           </text>
         ) : (
-          <text key={row.kind} x={row.x} y={row.y} className={`label-${row.kind}`}>
+          <text
+            key={row.kind}
+            x={row.x}
+            y={row.y}
+            textAnchor={row.anchor}
+            className={`label-${row.kind}`}
+            style={row.color ? { fill: row.color } : undefined}
+          >
             {row.text}
           </text>
         ),

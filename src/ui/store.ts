@@ -32,6 +32,8 @@ export interface EditorState {
   readonly fitRequest: number
   /** The worked step whose parts are highlighted on the canvas. */
   readonly activeStep: number | null
+  /** Whether the current animation is running. */
+  readonly playing: boolean
 
   /** Replace the circuit, recording the old one for undo. */
   commit(next: Circuit, selection?: Selection): void
@@ -44,6 +46,7 @@ export interface EditorState {
   requestFit(): void
   /** Highlight a step's parts; the same step again (or null) clears it. */
   toggleStep(index: number | null): void
+  togglePlaying(): void
   loadCircuit(circuit: Circuit): void
 
   placeComponent(type: string, position: Point): void
@@ -67,6 +70,7 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
     focusTarget: null,
     fitRequest: 1,
     activeStep: null,
+    playing: !prefersReducedMotion(),
 
     commit(next, selection) {
       const { circuit, past } = get()
@@ -131,6 +135,10 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
       set((s) => ({ fitRequest: s.fitRequest + 1 }))
     },
 
+    togglePlaying() {
+      set((s) => ({ playing: !s.playing }))
+    },
+
     toggleStep(index) {
       set((s) => ({ activeStep: index === null || s.activeStep === index ? null : index }))
     },
@@ -173,6 +181,11 @@ export function createEditorStore(initial: Circuit, registry: Registry = default
       if (result) get().commit(result.circuit)
     },
   }))
+}
+
+/** People who ask their device for less motion get the animation paused to start with. */
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 }
 
 /** Keep a selection only while what it points at still exists. */

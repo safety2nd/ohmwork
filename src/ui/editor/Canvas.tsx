@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { defaultRegistry, type Analysis, type Netlist, type Point } from '../../core'
 import { strings } from '../../i18n'
 import { useEditor } from '../hooks'
+import { branchColor } from '../animation/colors'
+import { computeFlows, currentArrow } from '../animation/flow'
+import { FlowDots, FlowWires } from '../animation/FlowLayer'
 import type { Highlight } from '../steps/highlight'
 import { editorStore } from '../store'
 import { ComponentLabel, ComponentSymbol } from './ComponentView'
 import { hitTest } from './hitTest'
 import { junctionPoints, openTerminals } from './junctions'
 import { fitCircuit, safeNetlist } from './fit'
+import { measureTextEm } from './measure'
 import { labelFontSize, layoutLabels } from './labels'
 import { layoutNodeTags } from './nodeTags'
 import { moveComponent, route } from './ops'
@@ -38,6 +42,7 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
   const selection = useEditor((s) => s.selection)
   const tool = useEditor((s) => s.tool)
   const fitRequest = useEditor((s) => s.fitRequest)
+  const playing = useEditor((s) => s.playing)
   const [gesture, setGestureState] = useState<Gesture | null>(null)
   const gestureRef = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, Point>())
@@ -65,7 +70,7 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
   useEffect(() => {
     if (!hasSize) return
     const { circuit, setView } = editorStore.getState()
-    const view = fitCircuit(circuit, registry, sizeRef.current)
+    const view = fitCircuit(circuit, registry, sizeRef.current, measureTextEm)
     if (view) setView(view)
   }, [fitRequest, hasSize])
 
@@ -229,9 +234,33 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
     () => (netlist && !moving ? layoutNodeTags(netlist, shown, registry, fontSize * 0.8) : []),
     [netlist, moving, shown, fontSize],
   )
+  // Where current flows, for the animation and the branch colours. Not while a part is moving.
+  const flows = useMemo(
+    () => (analysis.status === 'solved' && !moving ? computeFlows(analysis.netlist, circuit, registry, analysis.solution) : null),
+    [analysis, moving, circuit],
+  )
+  const currentStyle = useMemo(() => {
+    const styles = new Map<string, { arrow: string; color: string }>()
+    if (!flows || analysis.status !== 'solved') return styles
+    for (const t of flows.tracks) {
+      if (!t.componentId) continue
+      const c = circuit.components.find((x) => x.id === t.componentId)
+      const def = c && registry.get(c.type)
+      if (!c || !def) continue
+      const current = t.current === 0 ? 0 : analysis.solution.components[c.id].current
+      styles.set(c.id, { arrow: currentArrow(c, def, current), color: branchColor(t.branch) })
+    }
+    return styles
+  }, [flows, analysis, circuit])
   const labels = useMemo(
-    () => layoutLabels(shown, registry, results, fontSize, tags.map((t) => t.box)),
-    [shown, results, fontSize, tags],
+    () =>
+      layoutLabels(shown, registry, results, {
+        fontSize,
+        obstacles: tags.map((t) => t.box),
+        currentStyle,
+        measure: measureTextEm,
+      }),
+    [shown, results, fontSize, tags, currentStyle],
   )
   const lit = highlight?.ids
   const state = (id: string) => (lit ? (lit.has(id) ? 'lit' : 'dim') : '')
@@ -278,6 +307,7 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
             />
           ))}
         </g>
+        {flows && <FlowWires flows={flows} />}
         <g>
           {junctions.map((p) => (
             <circle key={`${p.x},${p.y}`} cx={p.x} cy={p.y} r={0.17} className="junction" />
@@ -299,6 +329,7 @@ export function Canvas({ analysis, highlight }: { analysis: Analysis; highlight:
             )
           })}
         </g>
+        {flows && <FlowDots flows={flows} playing={playing} highlight={highlight} />}
         <g>
           {open.map((p) => (
             <circle key={`${p.x},${p.y}`} cx={p.x} cy={p.y} r={0.16} className="open-terminal" />

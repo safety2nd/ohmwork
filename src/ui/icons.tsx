@@ -8,6 +8,8 @@ const ICONS = {
   delete: ['M4 7h16', 'M18 7v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7', 'M9 7V4.5h6V7', 'M10 11v6', 'M14 11v6'],
   done: ['M20 6 9 17l-5-5'],
   close: ['M18 6 6 18', 'M6 6l12 12'],
+  play: ['M7 4.5v15l12-7.5z'],
+  pause: ['M8.5 5v14', 'M15.5 5v14'],
 } as const
 
 export type IconName = keyof typeof ICONS
