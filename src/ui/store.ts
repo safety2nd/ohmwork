@@ -1,0 +1,172 @@
+import { createStore, type StoreApi } from 'zustand/vanilla'
+import { defaultRegistry, examples, type Circuit, type Point, type Registry } from '../core'
+import {
+  addComponent,
+  addWire,
+  moveComponent,
+  removeComponent,
+  removeWire,
+  rotateComponent,
+  setParam,
+} from './editor/ops'
+import { DEFAULT_ZOOM, type View } from './editor/viewport'
+
+export type Selection = { readonly kind: 'component' | 'wire'; readonly id: string } | null
+
+export type Tool = { readonly kind: 'select' } | { readonly kind: 'place'; readonly type: string }
+
+const HISTORY_LIMIT = 200
+
+export interface EditorState {
+  readonly circuit: Circuit
+  /** Earlier circuits, oldest first. */
+  readonly past: readonly Circuit[]
+  /** Circuits undone, most recently undone last. */
+  readonly future: readonly Circuit[]
+  readonly selection: Selection
+  readonly tool: Tool
+  readonly view: View
+  /** Component whose value box should take focus (set by a tap, cleared once focused). */
+  readonly focusTarget: string | null
+  /** Bumped when the view should be fitted to the circuit (e.g. after loading one). */
+  readonly fitRequest: number
+
+  /** Replace the circuit, recording the old one for undo. */
+  commit(next: Circuit, selection?: Selection): void
+  undo(): void
+  redo(): void
+  select(selection: Selection, focus?: boolean): void
+  consumeFocus(): void
+  setTool(tool: Tool): void
+  setView(view: View): void
+  requestFit(): void
+  loadCircuit(circuit: Circuit): void
+
+  placeComponent(type: string, position: Point): void
+  moveComponent(id: string, delta: Point): void
+  rotateSelected(): void
+  deleteSelected(): void
+  setParam(id: string, key: string, value: number): void
+  addWire(points: readonly Point[]): void
+}
+
+export type EditorStore = StoreApi<EditorState>
+
+export function createEditorStore(initial: Circuit, registry: Registry = defaultRegistry): EditorStore {
+  return createStore<EditorState>()((set, get) => ({
+    circuit: initial,
+    past: [],
+    future: [],
+    selection: null,
+    tool: { kind: 'select' },
+    view: { x: 0, y: 0, zoom: DEFAULT_ZOOM },
+    focusTarget: null,
+    fitRequest: 1,
+
+    commit(next, selection) {
+      const { circuit, past } = get()
+      if (next === circuit) return
+      set({
+        circuit: next,
+        past: [...past, circuit].slice(-HISTORY_LIMIT),
+        future: [],
+        selection: selection === undefined ? validSelection(get().selection, next) : selection,
+      })
+    },
+
+    undo() {
+      const { past, circuit, future, selection } = get()
+      const previous = past[past.length - 1]
+      if (!previous) return
+      set({
+        circuit: previous,
+        past: past.slice(0, -1),
+        future: [...future, circuit],
+        selection: validSelection(selection, previous),
+      })
+    },
+
+    redo() {
+      const { past, circuit, future, selection } = get()
+      const next = future[future.length - 1]
+      if (!next) return
+      set({
+        circuit: next,
+        past: [...past, circuit],
+        future: future.slice(0, -1),
+        selection: validSelection(selection, next),
+      })
+    },
+
+    select(selection, focus = false) {
+      set({ selection, focusTarget: focus && selection?.kind === 'component' ? selection.id : null })
+    },
+
+    consumeFocus() {
+      set({ focusTarget: null })
+    },
+
+    setTool(tool) {
+      set({ tool, selection: tool.kind === 'place' ? null : get().selection })
+    },
+
+    setView(view) {
+      set({ view })
+    },
+
+    requestFit() {
+      set((s) => ({ fitRequest: s.fitRequest + 1 }))
+    },
+
+    loadCircuit(circuit) {
+      get().commit(circuit, null)
+      get().requestFit()
+    },
+
+    placeComponent(type, position) {
+      const def = registry.get(type)
+      if (!def) return
+      const { circuit, id } = addComponent(get().circuit, def, position)
+      get().commit(circuit, { kind: 'component', id })
+      set({ tool: { kind: 'select' } })
+    },
+
+    moveComponent(id, delta) {
+      get().commit(moveComponent(get().circuit, registry, id, delta))
+    },
+
+    rotateSelected() {
+      const { selection, circuit } = get()
+      if (selection?.kind === 'component') get().commit(rotateComponent(circuit, selection.id))
+    },
+
+    deleteSelected() {
+      const { selection, circuit } = get()
+      if (!selection) return
+      const next = selection.kind === 'component' ? removeComponent(circuit, selection.id) : removeWire(circuit, selection.id)
+      get().commit(next, null)
+    },
+
+    setParam(id, key, value) {
+      get().commit(setParam(get().circuit, id, key, value))
+    },
+
+    addWire(points) {
+      const result = addWire(get().circuit, points)
+      if (result) get().commit(result.circuit)
+    },
+  }))
+}
+
+/** Keep a selection only while what it points at still exists. */
+function validSelection(selection: Selection, circuit: Circuit): Selection {
+  if (!selection) return null
+  const exists =
+    selection.kind === 'component'
+      ? circuit.components.some((c) => c.id === selection.id)
+      : circuit.wires.some((w) => w.id === selection.id)
+  return exists ? selection : null
+}
+
+/** The app's store. It opens with the first example (test circuit 1) loaded. */
+export const editorStore = createEditorStore(examples[0].circuit)

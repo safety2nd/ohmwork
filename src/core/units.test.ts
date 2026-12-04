@@ -1,5 +1,71 @@
 import { describe, expect, it } from 'vitest'
-import { formatNumberLatex, formatSI, formatSILatex, roundSig } from './units'
+import { formatForInput, formatNumberLatex, formatSI, formatSILatex, parseValue, roundSig } from './units'
+
+describe('parseValue', () => {
+  it('reads the forms in the spec: 4.7k, 10m, 1M', () => {
+    expect(parseValue('4.7k')).toBeCloseTo(4700, 9)
+    expect(parseValue('10m')).toBeCloseTo(0.01, 15)
+    expect(parseValue('1M')).toBe(1e6)
+  })
+
+  it('reads plain numbers, signs, exponents and spaces', () => {
+    expect(parseValue('470')).toBe(470)
+    expect(parseValue('-5')).toBe(-5)
+    expect(parseValue('−5')).toBe(-5)
+    expect(parseValue('+12')).toBe(12)
+    expect(parseValue('.5')).toBe(0.5)
+    expect(parseValue('1e3')).toBe(1000)
+    expect(parseValue(' 2.2 k ')).toBeCloseTo(2200, 9)
+  })
+
+  it('reads every prefix, with m for milli and M for mega', () => {
+    expect(parseValue('1p')).toBe(1e-12)
+    expect(parseValue('1n')).toBe(1e-9)
+    expect(parseValue('1u')).toBe(1e-6)
+    expect(parseValue('1µ')).toBe(1e-6)
+    expect(parseValue('1m')).toBe(1e-3)
+    expect(parseValue('1k')).toBe(1e3)
+    expect(parseValue('1K')).toBe(1e3)
+    expect(parseValue('1M')).toBe(1e6)
+    expect(parseValue('1meg')).toBe(1e6)
+    expect(parseValue('1G')).toBe(1e9)
+  })
+
+  it('accepts the unit, if it is the right one', () => {
+    expect(parseValue('2.2kΩ', 'Ω')).toBeCloseTo(2200, 9)
+    expect(parseValue('100 ohm', 'Ω')).toBe(100)
+    expect(parseValue('12V', 'V')).toBe(12)
+    expect(parseValue('10mA', 'A')).toBeCloseTo(0.01, 15)
+    expect(parseValue('12V', 'A')).toBeNull()
+  })
+
+  it('reads the prefix as a decimal point: 4k7, and 4R7 for resistances', () => {
+    expect(parseValue('4k7')).toBeCloseTo(4700, 9)
+    expect(parseValue('2M2')).toBeCloseTo(2.2e6, 3)
+    expect(parseValue('4R7', 'Ω')).toBeCloseTo(4.7, 12)
+    expect(parseValue('4R7', 'V')).toBeNull()
+  })
+
+  it('accepts a decimal comma', () => {
+    expect(parseValue('1,5k')).toBeCloseTo(1500, 9)
+  })
+
+  it('rejects text that is not a number', () => {
+    for (const text of ['', 'abc', 'k', '1.2.3', '4x', '1kk', '--1']) expect(parseValue(text)).toBeNull()
+  })
+})
+
+describe('formatForInput', () => {
+  it('round-trips through parseValue', () => {
+    for (const value of [4700, 0.01, 1e6, 20, 1.5e-6, -5, 470, 0.0047, 4.7123e3, 1e-3]) {
+      expect(parseValue(formatForInput(value))).toBeCloseTo(value, 12)
+    }
+    expect(formatForInput(4700)).toBe('4.7k')
+    expect(formatForInput(0.01)).toBe('10m')
+    expect(formatForInput(20)).toBe('20')
+    expect(formatForInput(1e6)).toBe('1M')
+  })
+})
 
 describe('formatSI', () => {
   it('matches the examples in the spec', () => {

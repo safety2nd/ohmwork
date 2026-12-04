@@ -89,11 +89,52 @@ const steps = {
 
 export type StepStrings = typeof steps
 
+/** Names of component types, by registry type. A new component type needs an entry here. */
+const components: Readonly<Record<string, string>> = {
+  resistor: 'Resistor',
+  voltageSource: 'Voltage source',
+  currentSource: 'Current source',
+  ground: 'Ground',
+}
+
+/** Names of parameters, by parameter key. */
+const params: Readonly<Record<string, string>> = {
+  resistance: 'Resistance',
+  voltage: 'Voltage',
+  current: 'Current',
+}
+
+const editor = {
+  canvas: 'Circuit diagram. Tap a part to edit it, drag it to move it, or drag from a terminal to draw a wire.',
+  palette: 'Add a part',
+  undo: 'Undo',
+  redo: 'Redo',
+  fit: 'Fit the circuit to the screen',
+  rotate: 'Rotate',
+  delete: 'Delete',
+  done: 'Done',
+  cancel: 'Cancel',
+  wire: 'Wire',
+  placeHint: (name: string) => `Tap the canvas to place the ${name.toLowerCase()}`,
+  valueHint: 'Prefixes: p n µ m k M G, e.g. 4.7k, 10m, 1M',
+  invalidNumber: 'Type a number, such as 4.7k, 10m or 1M',
+  outOfRange: (min: string, max: string) => `Use a value from ${min} to ${max}`,
+}
+
+const panel = {
+  heading: 'Results',
+  solved: 'Solved. Every voltage and current is on the diagram.',
+  equivalentResistance: (source: string) => `Resistance seen by ${source}`,
+}
+
 export const en = {
   appTitle: 'Ohmwork',
   appTagline: 'Draw a DC circuit and see every voltage and current, worked out step by step.',
-  comingSoon: 'The editor is on its way. The solver underneath is ready.',
   empty: 'Add a component from the palette to start.',
+  components,
+  params,
+  editor,
+  panel,
   errors,
   steps,
   examples: {

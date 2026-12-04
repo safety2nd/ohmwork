@@ -38,28 +38,30 @@ export const seriesParallel: Circuit = {
 /**
  * 2. Wheatstone bridge: 10 V from A (+) to D (ground); R1 A–B, R2 A–C, R3 B–D, R4 C–D, R5 B–C.
  *
- *    A-----+-------+
- *    |     R1      R2
- *    V1    B--R5---C
- *    |     R3      R4
- *    D-----+-------+
+ *    A-----+---------+
+ *    |     R1        R2
+ *    V1    B---R5----C
+ *    |     R3        R4
+ *    D-----+---------+
  *    ⏚
  */
 export const wheatstone: Circuit = {
   components: [
-    part('V1', 'voltageSource', 0, 4, 0, { voltage: 10 }),
+    part('V1', 'voltageSource', 0, 5, 0, { voltage: 10 }),
     part('R1', 'resistor', 4, 2, 90, { resistance: 100 }),
-    part('R2', 'resistor', 12, 2, 90, { resistance: 200 }),
-    part('R3', 'resistor', 4, 6, 90, { resistance: 300 }),
-    part('R4', 'resistor', 12, 6, 90, { resistance: 400 }),
-    part('R5', 'resistor', 8, 4, 0, { resistance: 500 }),
-    part('GND1', 'ground', 0, 8, 0),
+    part('R2', 'resistor', 14, 2, 90, { resistance: 200 }),
+    part('R3', 'resistor', 4, 8, 90, { resistance: 300 }),
+    part('R4', 'resistor', 14, 8, 90, { resistance: 400 }),
+    part('R5', 'resistor', 9, 5, 0, { resistance: 500 }),
+    part('GND1', 'ground', 0, 10, 0),
   ],
   wires: [
-    wire('W1', [0, 2], [0, 0], [12, 0]),
-    wire('W2', [0, 6], [0, 8], [12, 8]),
-    wire('W3', [4, 4], [6, 4]),
-    wire('W4', [10, 4], [12, 4]),
+    wire('W1', [0, 3], [0, 0], [14, 0]),
+    wire('W2', [0, 7], [0, 10], [14, 10]),
+    wire('W3', [4, 4], [4, 6]),
+    wire('W4', [14, 4], [14, 6]),
+    wire('W5', [4, 5], [7, 5]),
+    wire('W6', [11, 5], [14, 5]),
   ],
 }
 
