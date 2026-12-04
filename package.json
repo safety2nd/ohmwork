@@ -4,6 +4,11 @@
   "version": "0.1.0",
   "description": "Draw a DC circuit and get every voltage and current, with textbook-style worked steps.",
   "license": "MIT",
+  "homepage": "https://safety2nd.github.io/ohmwork/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/safety2nd/ohmwork.git"
+  },
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "engines": {
